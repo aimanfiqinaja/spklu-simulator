@@ -1,0 +1,1801 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>[hidden]{display:none!important}</style>
+<title>SPKLU Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: app shell sticky di atas; Simulator = panggung stasiun (kiri, lebar) + panel beban/peristiwa (kanan). Tab lain berupa grid panel. */
+:root {
+  --bg: #EEF6F2; --bg-2: #E2EFE8; --surface: #FFFFFF; --surface-2: #F5FAF7;
+  --ink: #0C2A22; --ink-2: #3E5E54; --ink-3: #55756B; --line: #D0E1D8; --line-2: #E3EEE8;
+  --brand: #0B7A5A; --brand-2: #14A97E; --brand-soft: #DCF2E8; --brand-ink: #FFFFFF;
+  --volt: #1769D1; --volt-soft: #E1EDFB; --sun: #D99A0B; --sun-soft: #FBF0D0; --sun-ink: #6E4700;
+  --crit: #C93C3C; --crit-soft: #FBE5E3; --crit-ink: #8F1D1D; --warn: #B26B00; --warn-soft: #FCEBCB;
+  --track: #E4EFE9; --track-taper: #F6E9C9;
+  --con-bg: #0D2019; --con-ink: #CFE8DD; --con-dim: #7FA394; --con-ctor: #6EE7B7; --con-dtor: #FBBF24; --con-trip: #FF8F85; --con-sesi: #8EC5FF;
+  --shadow: 0 1px 2px rgba(12,42,34,.05), 0 8px 28px -12px rgba(12,42,34,.18);
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07140F; --bg-2: #0B1D16; --surface: #0E211A; --surface-2: #123027;
+    --ink: #E3F2EB; --ink-2: #A9C6BA; --ink-3: #8BA99D; --line: #1F3A30; --line-2: #183027;
+    --brand: #3DD6A0; --brand-2: #1FAE82; --brand-soft: #0F3B2D; --brand-ink: #04281C;
+    --volt: #6BAAFF; --volt-soft: #12294A; --sun: #F2B53C; --sun-soft: #3A2C0B; --sun-ink: #F5CF7A;
+    --crit: #FF7A72; --crit-soft: #3D1715; --crit-ink: #FFB4AE; --warn: #F2B53C; --warn-soft: #3A2C0B;
+    --track: #16342A; --track-taper: #3A3012;
+    --con-bg: #050E0B; --con-ink: #CFE8DD; --con-dim: #6F9384;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -12px rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #07140F; --bg-2: #0B1D16; --surface: #0E211A; --surface-2: #123027;
+  --ink: #E3F2EB; --ink-2: #A9C6BA; --ink-3: #8BA99D; --line: #1F3A30; --line-2: #183027;
+  --brand: #3DD6A0; --brand-2: #1FAE82; --brand-soft: #0F3B2D; --brand-ink: #04281C;
+  --volt: #6BAAFF; --volt-soft: #12294A; --sun: #F2B53C; --sun-soft: #3A2C0B; --sun-ink: #F5CF7A;
+  --crit: #FF7A72; --crit-soft: #3D1715; --crit-ink: #FFB4AE; --warn: #F2B53C; --warn-soft: #3A2C0B;
+  --track: #16342A; --track-taper: #3A3012;
+  --con-bg: #050E0B; --con-ink: #CFE8DD; --con-dim: #6F9384;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -12px rgba(0,0,0,.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14.5px/1.55 var(--f-body); margin: 0; font-variant-numeric: tabular-nums; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--surface); }
+h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+code, kbd, .mono { font-family: var(--f-mono); font-size: .92em; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+.muted { color: var(--ink-3); }
+.small { font-size: 12.5px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- App shell ---------- */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1360px; margin: 0 auto; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand svg { flex: none; }
+.brand h1 { font-size: 21px; font-weight: 700; line-height: 1.1; }
+.brand p { font-size: 12px; color: var(--ink-3); line-height: 1.25; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1 1 360px; min-width: 0; scrollbar-width: none; padding: 2px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { border: 0; background: transparent; padding: 8px 13px; border-radius: 9px; font-weight: 600; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.tab:hover { background: var(--surface-2); color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--brand-soft); color: var(--brand); }
+.top-r { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.clock { font-family: var(--f-mono); font-size: 13px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; }
+.clock b { font-weight: 500; color: var(--brand); }
+
+.wrap { max-width: 1360px; margin: 0 auto; padding-block: 18px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body.demo-on .wrap { padding-bottom: 190px; }
+.view[hidden] { display: none !important; }
+
+/* ---------- Buttons & small controls ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 13.5px; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, transform .08s; }
+.btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--ink-3); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.btn.primary:hover:not(:disabled) { background: var(--brand-2); border-color: var(--brand-2); }
+.btn.danger { color: var(--crit); }
+.btn.danger:hover:not(:disabled) { background: var(--crit-soft); border-color: var(--crit); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 7px; }
+.btn.icon { width: 34px; padding: 0; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; height: 28px; padding: 0 11px; border-radius: 8px; font-weight: 600; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+select, input[type=text], input[type=number] { height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+select.sm, input.sm { height: 28px; font-size: 12.5px; border-radius: 7px; padding: 0 8px; }
+label.f { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
+.tag.dc { background: var(--volt-soft); color: var(--volt); border-color: transparent; }
+.tag.ac { background: var(--brand-soft); color: var(--brand); border-color: transparent; }
+.tag.cpmk { background: var(--sun-soft); color: var(--sun-ink); border-color: transparent; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.ok { background: var(--brand-soft); color: var(--brand); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.crit { background: var(--crit-soft); color: var(--crit); animation: kedip 1s ease-in-out infinite; }
+.pill.idle { background: var(--surface-2); color: var(--ink-3); }
+.pill.volt { background: var(--volt-soft); color: var(--volt); }
+@keyframes kedip { 50% { opacity: .55; } }
+
+/* ---------- Panels ---------- */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+.panel > h3, .ph { font-size: 16px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ph .sp { margin-left: auto; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.stack { display: grid; gap: 14px; min-width: 0; }
+.sec-title { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.sec-title h2 { font-size: 26px; font-weight: 700; }
+.sec-title p { color: var(--ink-3); max-width: 70ch; }
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: left; font-weight: 700; color: var(--ink-3); font-size: 12px; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+td.r, th.r { text-align: right; }
+tr:last-child td { border-bottom: 0; }
+
+/* ---------- Simulator ---------- */
+.ctlbar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 14px; }
+.ctlbar .sp { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.ctlbar .lbl { font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.sim-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip { height: 32px; padding: 0 13px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.chip.add { border-style: dashed; color: var(--ink-2); }
+.form-inline { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; padding: 12px; margin-bottom: 12px; border: 1px dashed var(--ink-3); border-radius: 12px; background: var(--surface-2); }
+
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 18px; background-image: radial-gradient(900px 260px at 18% -40px, var(--brand-soft), transparent 70%); }
+.st-head { display: flex; gap: 12px 20px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px; }
+.st-head h2 { font-size: 28px; font-weight: 700; line-height: 1.1; }
+.st-head .sub { color: var(--ink-3); font-size: 13px; margin-top: 3px; }
+.st-ctl { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3); margin: 0 0 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.rel { display: inline-block; width: 11px; height: 11px; transform: rotate(45deg) scale(.82); border: 2px solid var(--ink-2); flex: none; }
+.rel.komp { background: var(--ink-2); }
+.rel.agr { background: var(--surface); }
+.relb { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--surface-2); color: var(--ink-3); border: 1px solid var(--line); display: inline-flex; gap: 5px; align-items: center; }
+
+.node { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px; min-width: 0; }
+.node h4 { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.node .big { font-family: var(--f-display); font-size: 24px; font-weight: 700; line-height: 1.2; }
+.node.sumber { text-align: left; }
+.src-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 8px; }
+.src-ic.pln { background: var(--volt-soft); color: var(--volt); }
+.src-ic.pv { background: var(--sun-soft); color: var(--sun); }
+.src-ic svg { width: 24px; height: 24px; }
+.flowbox { position: relative; display: grid; place-items: center; }
+.flow { --dur: 1.2s; --c: var(--brand-2); position: relative; width: 100%; height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.flow::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--c) 0 12px, transparent 12px 24px); background-size: 24px 100%; animation: alir var(--dur) linear infinite; opacity: var(--op, 0); transition: opacity .3s; }
+.flow.v { width: 8px; height: 100%; min-height: 20px; }
+.flow.v::after { background: repeating-linear-gradient(180deg, var(--c) 0 12px, transparent 12px 24px); background-size: 100% 24px; animation-name: alirv; }
+.flow[data-s="trip"] { --c: var(--crit); }
+.flow[data-s="batas"] { --c: var(--sun); }
+@keyframes alir { to { background-position: 24px 0; } }
+@keyframes alirv { to { background-position: 0 24px; } }
+
+.box-st { border: 1.5px solid var(--ink-3); border-radius: 16px; padding: 14px; position: relative; background: color-mix(in srgb, var(--surface) 70%, transparent); min-width: 0; }
+.box-st > .cap { position: absolute; top: -11px; left: 14px; background: var(--surface); padding: 0 8px; font-family: var(--f-mono); font-size: 11.5px; color: var(--ink-2); }
+.core { display: grid; grid-template-columns: minmax(160px, .85fr) 30px minmax(0, 1.25fr) minmax(0, 1fr); gap: 0; align-items: stretch; margin-bottom: 4px; }
+.core > .node.protect { margin-left: 12px; }
+.core > .flowbox { padding: 0 2px; }
+.gauge { position: relative; height: 12px; border-radius: 99px; background: var(--track); margin: 10px 0 20px; overflow: visible; }
+.gauge i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; width: 0; transition: width .25s; }
+.gauge .nom { background: color-mix(in srgb, var(--volt) 35%, transparent); }
+.gauge .akt { background: var(--brand-2); }
+.gauge.over .nom { background: color-mix(in srgb, var(--crit) 45%, transparent); }
+.gauge .lim { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--crit); border-radius: 2px; }
+.gauge .lim::after { content: "batas"; position: absolute; top: 20px; left: -14px; font-size: 10.5px; color: var(--crit); font-weight: 700; }
+.kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
+.kv b { font-weight: 600; }
+.protect { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.protect.trip { border-color: var(--crit); background: var(--crit-soft); }
+.protect.batas { border-color: var(--sun); background: var(--sun-soft); }
+
+.drops { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; margin-top: 4px; }
+.drop { display: grid; grid-template-rows: 22px auto; min-width: 0; }
+.drop > .flowbox { justify-self: center; height: 22px; }
+.disp { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.disp.sedang { border-color: var(--brand-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-2) 16%, transparent); }
+.disp-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.disp-h h4 { font-size: 17px; font-weight: 700; }
+.disp-h .sp { margin-left: auto; }
+.disp-meta { font-size: 12.5px; color: var(--ink-3); display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.veh { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.veh-ic { width: 40px; color: var(--ink-2); }
+.veh-ic svg { width: 40px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.veh.mengisi .veh-ic { color: var(--brand); }
+.veh-top { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.veh-top b { font-weight: 700; }
+.vstate { font-size: 11.5px; font-weight: 700; color: var(--ink-3); }
+.veh.mengisi .vstate { color: var(--brand); }
+.veh.trip .vstate { color: var(--crit); }
+.veh.penuh .vstate { color: var(--volt); }
+.bar { position: relative; height: 10px; border-radius: 99px; margin: 7px 0 5px; background: linear-gradient(90deg, var(--track) 0 var(--theta), var(--track-taper) var(--theta) 100%); overflow: visible; }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .2s linear; }
+.bar .th { position: absolute; top: -3px; bottom: -3px; width: 2px; left: var(--theta); background: var(--sun); border-radius: 2px; }
+.veh-nums { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); }
+.veh-nums b { color: var(--ink); font-weight: 700; }
+.est { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.est.kurang { color: var(--crit); font-weight: 600; }
+.veh-act { display: flex; flex-direction: column; gap: 5px; }
+.slot-add { display: flex; gap: 6px; }
+.slot-add select { flex: 1; }
+.kosong { padding: 22px 16px; border: 1.5px dashed var(--line); border-radius: 12px; text-align: center; color: var(--ink-3); }
+.kosong h4 { font-size: 17px; color: var(--ink); margin-bottom: 4px; }
+
+.bengkel { margin-top: 14px; }
+.obj-list { display: grid; gap: 8px; }
+.obj { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+.obj .sp { margin-left: auto; display: flex; gap: 6px; }
+.obj .dim { color: var(--ink-3); }
+details.acc { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--surface); }
+details.acc summary { cursor: pointer; padding: 10px 0; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.acc summary::-webkit-details-marker { display: none; }
+details.acc summary::after { content: "+"; margin-left: auto; color: var(--ink-3); font-size: 18px; }
+details.acc[open] summary::after { content: "−"; }
+details.acc .in { padding: 4px 0 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+
+.side-col { display: grid; gap: 14px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 78px); min-width: 0; }
+.bigval { font-family: var(--f-display); font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -.02em; }
+.bigval small { font-size: 16px; color: var(--ink-3); font-weight: 600; letter-spacing: 0; }
+canvas { display: block; width: 100%; height: 150px; }
+.feed, .console { background: var(--con-bg); color: var(--con-ink); border-radius: 12px; font: 12.5px/1.65 var(--f-mono); padding: 10px 12px; overflow: auto; }
+.feed { height: 230px; }
+.console { height: 340px; }
+.ln { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ln .t { color: var(--con-dim); margin-right: 8px; }
+.ln.ctor { color: var(--con-ctor); } .ln.dtor { color: var(--con-dtor); } .ln.trip { color: var(--con-trip); font-weight: 600; }
+.ln.warn { color: var(--con-dtor); } .ln.sesi { color: var(--con-sesi); }
+.ln.baru { animation: baru .7s ease-out; }
+@keyframes baru { from { background: rgba(110,231,183,.22); } to { background: transparent; } }
+
+/* ---------- Objek & UML ---------- */
+.uml-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+svg.uml { display: block; min-width: 860px; width: 100%; height: auto; font-family: var(--f-body); }
+.u-box { fill: var(--surface); stroke: var(--ink-3); stroke-width: 1.4; }
+.u-box.abs { stroke-dasharray: 5 3; }
+.u-nm { font-size: 13px; font-weight: 700; fill: var(--ink); text-anchor: middle; }
+.abs .u-nm, .u-nm.abs { font-style: italic; }
+.u-sub { font-size: 10.5px; fill: var(--ink-3); text-anchor: middle; font-family: var(--f-mono); }
+.u-lb { font-size: 10.5px; fill: var(--ink-3); font-family: var(--f-mono); }
+.cls { cursor: default; }
+.cls.pulse-c .u-box { animation: pc 1s ease-out; }
+.cls.pulse-d .u-box { animation: pd 1s ease-out; }
+@keyframes pc { 0% { fill: var(--brand-soft); stroke: var(--brand); stroke-width: 3; } 100% {} }
+@keyframes pd { 0% { fill: var(--sun-soft); stroke: var(--sun); stroke-width: 3; } 100% {} }
+.edge { fill: none; stroke: var(--ink-2); stroke-width: 1.5; transition: opacity .2s; }
+.edge.e-asosiasi { stroke-dasharray: 5 3; }
+.mk { fill: var(--ink-2); stroke: var(--ink-2); stroke-width: 1.2; }
+.mk.hollow { fill: var(--surface-2); }
+.mk.open { fill: none; }
+.uml[data-fokus] .edge, .uml[data-fokus] .ed-l { opacity: .12; }
+.uml[data-fokus="komposisi"] .e-komposisi, .uml[data-fokus="agregasi"] .e-agregasi, .uml[data-fokus="asosiasi"] .e-asosiasi, .uml[data-fokus="pewarisan"] .e-pewarisan { opacity: 1; stroke-width: 2.6; }
+.uml[data-fokus="komposisi"] .l-komposisi, .uml[data-fokus="agregasi"] .l-agregasi, .uml[data-fokus="asosiasi"] .l-asosiasi, .uml[data-fokus="pewarisan"] .l-pewarisan { opacity: 1; }
+.fokus-btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
+.obj-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.code { background: var(--con-bg); color: var(--con-ink); border-radius: 10px; padding: 10px 12px; font: 12.5px/1.6 var(--f-mono); overflow-x: auto; white-space: pre; }
+.code .k { color: var(--con-ctor); } .code .c { color: var(--con-dim); }
+.res { margin-top: 10px; display: grid; gap: 6px; }
+.res .row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.ok-i, .no-i { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; margin-top: 2px; }
+.ok-i { background: var(--brand-soft); color: var(--brand); } .no-i { background: var(--crit-soft); color: var(--crit); }
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 8px 0; }
+.form-row label.f { flex: 1 1 110px; }
+.msg { margin-top: 8px; padding: 9px 11px; border-radius: 10px; font-size: 13px; background: var(--surface-2); border: 1px solid var(--line); }
+.msg.ok { background: var(--brand-soft); border-color: transparent; color: var(--brand); }
+.msg.err { background: var(--crit-soft); border-color: transparent; color: var(--crit-ink); }
+
+/* ---------- Transaksi ---------- */
+.wallet { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); }
+.wallet .n { font-weight: 700; } .wallet .s { font-family: var(--f-display); font-size: 24px; font-weight: 700; }
+.wallet .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.st-badge { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.st-badge.AKTIF { background: var(--volt-soft); color: var(--volt); } .st-badge.SELESAI { background: var(--brand-soft); color: var(--brand); }
+.st-badge.DIHENTIKAN { background: var(--warn-soft); color: var(--warn); } .st-badge.DITOLAK { background: var(--crit-soft); color: var(--crit); }
+.modal { position: fixed; inset: 0; z-index: 80; background: rgba(5,20,15,.55); display: grid; place-items: center; padding: 20px; backdrop-filter: blur(3px); }
+.modal[hidden] { display: none !important; }
+body.demo-on .modal { padding-bottom: 210px; align-items: start; padding-top: 24px; }
+body.demo-on .struk { max-height: calc(100vh - 250px); }
+.struk { width: min(380px, 100%); max-height: 92vh; overflow: auto; background: #FBFBF7; color: #1A2A24; border-radius: 6px; padding: 22px 22px 18px; font: 13px/1.6 var(--f-mono); box-shadow: 0 24px 60px rgba(0,0,0,.4); position: relative;
+  -webkit-mask: radial-gradient(7px at 7px 100%, #0000 98%, #000) -7px 0 / 14px 100% repeat-x; mask: radial-gradient(7px at 7px 100%, #0000 98%, #000) -7px 0 / 14px 100% repeat-x; padding-bottom: 28px; }
+.struk h3 { font-family: var(--f-display); font-size: 19px; text-align: center; }
+.struk .c { text-align: center; color: #5D6E67; font-size: 12px; }
+.struk hr { border: 0; border-top: 1px dashed #9AAAA3; margin: 10px 0; }
+.struk .r { display: flex; justify-content: space-between; gap: 12px; } .struk .r span:last-child { text-align: right; }
+.struk .tot { font-size: 17px; font-weight: 700; }
+.struk .note { font-size: 11px; color: #5D6E67; margin-top: 8px; font-family: var(--f-body); }
+.struk .x { position: absolute; top: 8px; right: 8px; border: 0; background: transparent; font-size: 20px; cursor: pointer; color: #5D6E67; }
+
+/* ---------- Emisi ---------- */
+.rantai { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.seg-n { padding: 16px; border: 1px solid var(--line); background: var(--surface); position: relative; }
+.seg-n:first-child { border-radius: 14px 0 0 14px; } .seg-n:last-child { border-radius: 0 14px 14px 0; }
+.seg-n + .seg-n { border-left: 0; }
+.seg-n h4 { font-size: 17px; }
+.seg-n.modeled { background: var(--brand-soft); border-color: var(--brand); border-left: 1px solid var(--brand); z-index: 1; }
+.seg-n.modeled + .seg-n { border-left: 0; }
+.seg-n .st { font-size: 12px; font-weight: 700; margin-top: 8px; display: inline-block; }
+.seg-n.modeled .st { color: var(--brand); } .seg-n:not(.modeled) .st { color: var(--ink-3); }
+.seg-n:not(.modeled) { background: repeating-linear-gradient(135deg, var(--surface) 0 10px, var(--surface-2) 10px 20px); }
+.bars { display: grid; gap: 12px; margin-top: 8px; }
+.hbar { display: grid; gap: 4px; }
+.hbar .tr { height: 30px; background: var(--track); border-radius: 8px; overflow: hidden; position: relative; }
+.hbar .fl { height: 100%; border-radius: 8px; min-width: 3px; transition: width .35s; }
+.hbar .fl.pln { background: var(--volt); } .hbar .fl.pv { background: var(--sun); }
+.hbar .vl { position: absolute; left: 10px; top: 0; bottom: 0; display: flex; align-items: center; font-weight: 700; font-size: 13.5px; color: #fff; mix-blend-mode: normal; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.hbar .vl.out { color: var(--ink); text-shadow: none; }
+.src-note { font-size: 12.5px; color: var(--ink-3); }
+
+/* ---------- Uji ---------- */
+.strip { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; margin: 4px 0 14px; }
+.strip i { height: 10px; border-radius: 4px; background: var(--track); }
+.strip i.ok { background: var(--brand-2); } .strip i.no { background: var(--crit); }
+.uji-list { display: grid; gap: 10px; }
+.uji { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.uji > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+.uji > summary::-webkit-details-marker { display: none; }
+.uji .id { font-family: var(--f-mono); font-weight: 700; width: 38px; }
+.uji .jd { font-weight: 700; flex: 1 1 200px; }
+.uji .body { padding: 2px 14px 14px; display: grid; gap: 8px; }
+.uji .exp { font-size: 13px; color: var(--ink-2); }
+.uji .exp b { color: var(--ink); }
+.summary-big { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.summary-big .bigval { color: var(--brand); }
+
+/* ---------- Model ---------- */
+.eq { display: grid; gap: 10px; }
+.eq-i { display: grid; gap: 2px; padding: 11px 13px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.eq-i .f { font-family: var(--f-mono); font-size: 14px; color: var(--ink); overflow-x: auto; white-space: nowrap; }
+.eq-i .d { font-size: 12.5px; color: var(--ink-3); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.stat { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.stat .v { font-family: var(--f-display); font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--brand); }
+.stat .l { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+.stat .r { font-size: 11.5px; color: var(--ink-3); margin-top: 6px; }
+svg.chart { width: 100%; height: auto; display: block; }
+svg.chart text { fill: var(--ink-3); font-size: 11px; font-family: var(--f-body); }
+svg.chart .ax { stroke: var(--line); } svg.chart .gr { stroke: var(--line-2); }
+.refs { font-size: 12.5px; color: var(--ink-2); display: grid; gap: 4px; padding-left: 18px; margin: 0; }
+.refs a { color: var(--volt); }
+
+/* ---------- Toast & demo dock ---------- */
+.toasts { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(76px + env(safe-area-inset-top, 0px)); z-index: 90; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+.toast { pointer-events: auto; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow); display: flex; gap: 10px; align-items: center; animation: masuk .25s ease-out; }
+.toast.err { background: var(--crit); color: #fff; } .toast.ok { background: var(--brand); color: var(--brand-ink); }
+.toast button { margin-left: auto; border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 7px; padding: 3px 9px; font-weight: 700; cursor: pointer; }
+@keyframes masuk { from { transform: translateY(10px); opacity: 0; } }
+.dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 95; width: min(920px, calc(100vw - 24px)); background: var(--surface); border: 1.5px solid var(--brand); border-radius: 18px; box-shadow: 0 20px 60px -10px rgba(0,0,0,.35); padding: 11px 16px 12px; display: grid; gap: 5px; }
+.dock[hidden] { display: none !important; }
+.dock h3 { font-size: 18px; font-weight: 700; line-height: 1.2; }
+.dock .meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dock .n { font-family: var(--f-mono); font-size: 12.5px; color: var(--brand); font-weight: 700; }
+.dock .narasi { font-size: 14px; line-height: 1.5; max-width: 100ch; }
+.dock .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dock .ctl .sp { margin-left: auto; display: flex; gap: 8px; }
+.prog { display: flex; gap: 3px; flex: 1 1 140px; min-width: 100px; }
+.prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--track); }
+.prog i.on { background: var(--brand-2); }
+.pulse-sorot { animation: sorot 1.6s ease-out 1; }
+@keyframes sorot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-2) 55%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) { .sim-grid { grid-template-columns: minmax(0, 1fr); } .side-col { position: static; } .obj-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .core > .flowbox { height: 26px; } .core > .flowbox .flow { width: 8px; height: 100%; } .core > .node.protect { margin-left: 0; margin-top: 10px; }
+  .core > .flowbox .flow::after { background: repeating-linear-gradient(180deg, var(--c) 0 12px, transparent 12px 24px); background-size: 100% 24px; animation-name: alirv; }
+  .core { grid-template-columns: minmax(0, 1fr); }
+  .drops { grid-template-columns: minmax(0, 1fr); }
+  .rantai { grid-template-columns: minmax(0, 1fr); }
+  .seg-n:first-child, .seg-n:last-child { border-radius: 0; } .seg-n:first-child { border-radius: 14px 14px 0 0; } .seg-n:last-child { border-radius: 0 0 14px 14px; }
+  .seg-n + .seg-n { border-left: 1px solid var(--line); border-top: 0; }
+  .st-head h2 { font-size: 23px; } .st-ctl { margin-left: 0; }
+  .veh { grid-template-columns: 34px minmax(0, 1fr); } .veh-act { grid-column: 1 / -1; flex-direction: row; }
+  .brand p { display: none; } .top-r { margin-left: 0; }
+  .clock .lb { display: none; }
+  .strip { grid-template-columns: repeat(11, 1fr); }
+  .sec-title h2 { font-size: 22px; }
+  body.demo-on .wrap { padding-bottom: 330px; }
+  .dock { padding: 12px 14px; } .dock h3 { font-size: 17px; } .dock .narasi { font-size: 13.5px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }
+
+</style>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="var(--brand)"/><path d="M11 25c0-8 6-13 17-14-1 10-6 16-14 16-1.2 0-2-.5-3-2z" fill="var(--brand-ink)" opacity=".92"/><path d="M21.5 14.5l-5 7h3.6l-1.2 5 5-7.2h-3.6z" fill="var(--brand)"/></svg>
+      <div><h1>SPKLU Simulator</h1><p>Proyek 5 · Pemrograman Berorientasi Objek · Teknik Komputer UNSOED</p></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Tampilan">
+      <button class="tab" role="tab" data-tab="simulator">Simulator</button>
+      <button class="tab" role="tab" data-tab="objek">Siklus hidup</button>
+      <button class="tab" role="tab" data-tab="transaksi">Transaksi</button>
+      <button class="tab" role="tab" data-tab="emisi">Emisi</button>
+      <button class="tab" role="tab" data-tab="uji">Uji U1–U11</button>
+      <button class="tab" role="tab" data-tab="model">Model</button>
+    </nav>
+    <div class="top-r">
+      <div class="clock" title="Waktu simulasi"><span class="lb">T+ </span><b id="clock-t">00:00</b></div>
+      <button class="btn primary" data-act="demo-mulai" id="btn-demo"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg>Demo terpandu</button>
+      <button class="btn icon" data-act="tema" title="Ganti tema terang/gelap" aria-label="Ganti tema"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="view" id="v-simulator" role="tabpanel"></section>
+  <section class="view" id="v-objek" role="tabpanel" hidden></section>
+  <section class="view" id="v-transaksi" role="tabpanel" hidden></section>
+  <section class="view" id="v-emisi" role="tabpanel" hidden></section>
+  <section class="view" id="v-uji" role="tabpanel" hidden></section>
+  <section class="view" id="v-model" role="tabpanel" hidden></section>
+</main>
+
+<aside class="dock" id="dock" hidden aria-live="polite"></aside>
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal" hidden></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   MODEL OOP — SPKLU Simulator
+   Menerjemahkan kerangka C++17 pada Lampiran B proposal ke JavaScript.
+   16 kelas: 12 inti + 4 modul emisi. Konstruktor/destruktor mencatat log.
+   ===================================================================== */
+const EPS = 1e-9;
+const Konfigurasi = { socPenuh: 99.5 }; // ambang berhenti otomatis (lihat panel Model)
+
+const fmt = {
+  rp: n => 'Rp' + Math.round(n).toLocaleString('id-ID'),
+  n: (n, d = 2) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }),
+  pct: (n, d = 1) => Number(n).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%',
+  jam: m => { const h = Math.floor(m / 60), mm = Math.floor(m % 60); return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+};
+
+/* ---------- Log konstruktor / destruktor / peristiwa ---------- */
+const Log = {
+  entri: [], dengar: new Set(), menit: 0, _n: 0,
+  tulis(teks, jenis = 'info') {
+    const e = { teks, jenis, menit: Log.menit, id: ++Log._n };
+    Log.entri.push(e);
+    if (Log.entri.length > 500) Log.entri.shift();
+    Log.dengar.forEach(f => f(e));
+    return e;
+  },
+  tangkap(fn) {                       // untuk pengujian: log terisolasi
+    const simpan = [Log.entri, Log.dengar];
+    Log.entri = []; Log.dengar = new Set();
+    let hasil;
+    try { fn(); } finally { hasil = Log.entri; Log.entri = simpan[0]; Log.dengar = simpan[1]; }
+    return hasil;
+  },
+  bersihkan() { Log.entri.length = 0; Log.dengar.forEach(f => f(null)); }
+};
+
+/* ---------- Kendaraan: abstrak + enkapsulasi ---------- */
+class KendaraanListrik {
+  #id; #kapasitasKwh; #energiKwh; #hidup = true;
+  constructor(id, kapasitasKwh, socAwal) {
+    if (new.target === KendaraanListrik) throw new TypeError('KendaraanListrik abstrak: tidak dapat diinstansiasi');
+    if (!(kapasitasKwh > 0)) throw new RangeError('kapasitas harus > 0 kWh');
+    if (!(socAwal >= 0 && socAwal <= 100)) throw new RangeError('SOC awal harus berada pada 0–100%');
+    this.#id = id; this.#kapasitasKwh = kapasitasKwh;
+    this.#energiKwh = kapasitasKwh * socAwal / 100;
+    Log.tulis(`[${new.target.name} dibuat] ${id} · ${kapasitasKwh} kWh · SOC ${socAwal}%`, 'ctor');
+  }
+  destroy() { Log.tulis(`[~KendaraanListrik] ${this.#id}`, 'dtor'); this.#hidup = false; }
+  get hidup() { return this.#hidup; }
+  getId() { return this.#id; }
+  getEnergiKwh() { return this.#energiKwh; }
+  // protected: satu-satunya jalur mengubah energi; invarian 0 <= energi <= kapasitas
+  _tambahEnergi(kwh) {
+    if (!(kwh > 0)) return 0;                          // energi negatif/NaN ditolak
+    const diterima = Math.min(kwh, this.#kapasitasKwh - this.#energiKwh);
+    this.#energiKwh += diterima;
+    return diterima;
+  }
+  // protected: logika taper dipusatkan di induk (tanpa duplikasi di turunan)
+  _terimaDenganTaper(kwh, ambangSoc) {
+    const soc = this.getSOC();
+    const faktor = soc <= ambangSoc ? 1 : (100 - soc) / (100 - ambangSoc);
+    return this._tambahEnergi(kwh * faktor);
+  }
+  terimaArus(_kwh) { throw new Error('metode virtual murni'); }
+  // virtual murni yang tetap berbadan (boleh di C++)
+  getSOC() { return 100 * this.#energiKwh / this.#kapasitasKwh; }
+  getKapasitasBaterai() { return this.#kapasitasKwh; }
+  get ambangSoc() { throw new Error('abstrak'); }
+  get jenis() { throw new Error('abstrak'); }
+}
+class MobilListrik extends KendaraanListrik {
+  static KAPASITAS = 40; static THETA = 80;
+  terimaArus(kwh) { return this._terimaDenganTaper(kwh, MobilListrik.THETA); }
+  getSOC() { return super.getSOC(); }
+  getKapasitasBaterai() { return super.getKapasitasBaterai(); }
+  get ambangSoc() { return MobilListrik.THETA; } get jenis() { return 'Mobil'; }
+}
+class MotorListrik extends KendaraanListrik {
+  static KAPASITAS = 5; static THETA = 90;
+  terimaArus(kwh) { return this._terimaDenganTaper(kwh, MotorListrik.THETA); }
+  getSOC() { return super.getSOC(); }
+  getKapasitasBaterai() { return super.getKapasitasBaterai(); }
+  get ambangSoc() { return MotorListrik.THETA; } get jenis() { return 'Motor'; }
+}
+class BusListrik extends KendaraanListrik {
+  static KAPASITAS = 300; static THETA = 70;
+  terimaArus(kwh) { return this._terimaDenganTaper(kwh, BusListrik.THETA); }
+  getSOC() { return super.getSOC(); }
+  getKapasitasBaterai() { return super.getKapasitasBaterai(); }
+  get ambangSoc() { return BusListrik.THETA; } get jenis() { return 'Bus'; }
+}
+
+/* ---------- Dispenser: abstrak, AGREGASI ke KendaraanListrik ---------- */
+class DispenserPengisi {
+  #id; #dayaKw; #slot = []; #aktif = new Set(); #tarif; #hidup = true;
+  constructor(id, dayaKw, tarifPerKwh) {
+    if (new.target === DispenserPengisi) throw new TypeError('DispenserPengisi abstrak');
+    if (!(dayaKw > 0)) throw new RangeError('daya dispenser harus > 0 kW');
+    if (!(tarifPerKwh >= 0)) throw new RangeError('tarif tidak boleh negatif');
+    this.#id = id; this.#dayaKw = dayaKw; this.#tarif = tarifPerKwh;
+    Log.tulis(`[${new.target.name} dibuat] ${id} · ${dayaKw} kW`, 'ctor');
+  }
+  destroy() { Log.tulis(`[~DispenserPengisi] ${this.#id}`, 'dtor'); this.#hidup = false; }
+  get hidup() { return this.#hidup; }
+  getId() { return this.#id; }
+  getDayaKw() { return this.#dayaKw; }
+  _tarifDasar() { return this.#tarif; }
+  aturTarif(v) { if (!(v >= 0)) throw new RangeError('tarif tidak boleh negatif'); this.#tarif = v; }
+  getTarifPerKwh() { throw new Error('metode virtual murni'); }
+  get jenis() { throw new Error('abstrak'); }
+  // slot: pointer tidak dimiliki -> lepasKendaraan() sebelum objek dihapus
+  pasangKendaraan(k) { if (!k || this.#slot.includes(k)) return false; this.#slot.push(k); return true; }
+  lepasKendaraan(k) { this.#slot = this.#slot.filter(x => x !== k); this.#aktif.delete(k); }
+  kendaraan() { return [...this.#slot]; }
+  jumlahTerpasang() { return this.#slot.length; }
+  mulaiAlir(k) { if (this.#slot.includes(k)) this.#aktif.add(k); }
+  hentikanAlir(k) { this.#aktif.delete(k); }
+  sedangAlir(k) { return this.#aktif.has(k); }
+  jumlahAktif() { return this.#aktif.size; }
+  bebanKw() { return this.#dayaKw * this.#aktif.size; }
+  // dispatch dinamis ke terimaArus() — satu pemanggilan, perilaku per tipe
+  salurkan(menit, faktor = 1) {
+    const hasil = [];
+    for (const k of [...this.#slot]) {
+      if (!this.#aktif.has(k)) continue;
+      const sebelum = k.getEnergiKwh();
+      k.terimaArus(this.#dayaKw * faktor * menit / 60);   // ΔE = P' × Δt/60
+      hasil.push({ kendaraan: k, kwh: k.getEnergiKwh() - sebelum });
+    }
+    return hasil;
+  }
+}
+class FastChargingDC extends DispenserPengisi {
+  constructor(id, dayaKw = 60, tarif = 3000) { super(id, dayaKw, tarif); }
+  getTarifPerKwh() { return this._tarifDasar(); }
+  get jenis() { return 'DC'; }
+}
+class StandardChargingAC extends DispenserPengisi {
+  constructor(id, dayaKw = 7.4, tarif = 2500) { super(id, dayaKw, tarif); }
+  getTarifPerKwh() { return this._tarifDasar(); }
+  get jenis() { return 'AC'; }
+}
+
+/* ---------- Komponen KOMPOSISI ---------- */
+class TransformatorDaya {
+  #kapasitasKw;
+  constructor(kw) {
+    if (!(kw > 0)) throw new RangeError('kapasitas transformator harus > 0 kW');
+    this.#kapasitasKw = kw;
+    Log.tulis(`[TransformatorDaya dibuat] ${kw} kW`, 'ctor');
+  }
+  destroy() { Log.tulis('[~TransformatorDaya]', 'dtor'); }
+  getKapasitasKw() { return this.#kapasitasKw; }
+}
+class ProteksiArusLebih {
+  #trip = false; #terkunci = false;
+  constructor() { Log.tulis('[ProteksiArusLebih dibuat]', 'ctor'); }
+  destroy() { Log.tulis('[~ProteksiArusLebih]', 'dtor'); }
+  periksa(bebanKw, batasKw, kunci = false) {          // true = aman
+    if (this.#trip && this.#terkunci) return false;   // trip tertahan sampai reset()
+    this.#trip = bebanKw > batasKw + EPS;
+    this.#terkunci = this.#trip && kunci;
+    return !this.#trip;
+  }
+  faktorPembatasan(bebanKw, batasKw) {                // P'ᵢ = Pᵢ × Ptrafo / ΣPⱼ
+    return bebanKw > batasKw + EPS ? batasKw / bebanKw : 1;
+  }
+  reset() { this.#trip = false; this.#terkunci = false; }
+  get sedangTrip() { return this.#trip; }
+}
+
+/* ---------- Modul emisi (tambahan) ---------- */
+class SumberEnergi {
+  #nama; #fe; #hidup = true;
+  constructor(nama, fe) {
+    if (new.target === SumberEnergi) throw new TypeError('SumberEnergi abstrak');
+    if (!(fe >= 0)) throw new RangeError('faktor emisi tidak boleh negatif');
+    this.#nama = nama; this.#fe = fe;
+    Log.tulis(`[${new.target.name} dibuat] ${nama} · FE ${fe} kg CO₂/kWh (parameter contoh)`, 'ctor');
+  }
+  destroy() { Log.tulis(`[~SumberEnergi] ${this.#nama}`, 'dtor'); this.#hidup = false; }
+  get hidup() { return this.#hidup; }
+  getNama() { return this.#nama; }
+  getFaktorEmisi() { return this.#fe; }
+  aturFaktorEmisi(v) { if (!(v >= 0)) throw new RangeError('faktor emisi tidak boleh negatif'); this.#fe = v; }
+  deskripsi() { throw new Error('metode virtual murni'); }
+  get kode() { throw new Error('abstrak'); }
+}
+class SumberJaringanPLN extends SumberEnergi {
+  constructor(nama, fe = 0.87) { super(nama, fe); }
+  deskripsi() { return 'Jaringan PLN (bauran batu bara dominan)'; }
+  get kode() { return 'pln'; }
+}
+class PanelSurya extends SumberEnergi {
+  constructor(nama, fe = 0.041) { super(nama, fe); }
+  deskripsi() { return 'Panel surya atap (emisi siklus hidup)'; }
+  get kode() { return 'pv'; }
+}
+class KalkulatorEmisi {
+  static LABEL = 'Faktor emisi (FE) adalah parameter contoh yang dapat diubah, bukan nilai resmi.';
+  constructor() { Log.tulis('[KalkulatorEmisi dibuat]', 'ctor'); }
+  destroy() { Log.tulis('[~KalkulatorEmisi]', 'dtor'); }
+  hitung(energiKwh, sumber) { return sumber ? Math.max(0, energiKwh) * sumber.getFaktorEmisi() : 0; }  // Emisi = E × FE
+}
+
+/* ---------- Transaksi ---------- */
+class GerbangPembayaran {
+  #saldo = new Map();
+  constructor() { Log.tulis('[GerbangPembayaran dibuat]', 'ctor'); }
+  destroy() { Log.tulis('[~GerbangPembayaran]', 'dtor'); }
+  daftarkan(nama, saldo) { this.#saldo.set(nama, saldo); }
+  pengguna() { return [...this.#saldo.keys()]; }
+  saldoDari(nama) { return this.#saldo.get(nama) ?? 0; }
+  isiSaldo(nama, jumlah) {
+    if (!(jumlah > 0)) throw new RangeError('jumlah isi saldo harus > 0');
+    this.#saldo.set(nama, this.saldoDari(nama) + jumlah);
+  }
+  verifikasi(nama, estimasiRp) {
+    const s = this.saldoDari(nama);
+    return s + EPS >= estimasiRp
+      ? { ok: true, pesan: `Saldo ${fmt.rp(s)} cukup untuk estimasi ${fmt.rp(estimasiRp)}` }
+      : { ok: false, pesan: `Saldo ${fmt.rp(s)} kurang dari estimasi biaya ${fmt.rp(estimasiRp)}` };
+  }
+  proses(sesi) {
+    const s = this.saldoDari(sesi.pengguna), bayar = Math.min(sesi.biayaRp, s);
+    this.#saldo.set(sesi.pengguna, s - bayar);
+    Object.assign(sesi, { dibayarRp: bayar, saldoSebelum: s, saldoSesudah: s - bayar, kurangRp: sesi.biayaRp - bayar });
+  }
+  cetakStruk(sesi, namaStasiun) {
+    return {
+      judul: namaStasiun, no: sesi.getId(),
+      baris: [
+        ['Pengguna', sesi.pengguna], ['Kendaraan', `${sesi.kendaraan.getId()} (${sesi.kendaraan.jenis})`],
+        ['Dispenser', `${sesi.dispenser.getId()} (${sesi.dispenser.jenis} ${sesi.dispenser.getDayaKw()} kW)`],
+        ['Mulai / selesai', `menit ${sesi.menitMulai} / ${sesi.menitSelesai ?? '—'}`],
+        ['SOC', `${fmt.n(sesi.socAwal, 1)}% → ${fmt.n(sesi.socAkhir ?? sesi.socAwal, 1)}%`],
+        ['Energi', `${fmt.n(sesi.energiKwh, 3)} kWh`], ['Tarif', `${fmt.rp(sesi.tarif)}/kWh`]
+      ],
+      total: sesi.biayaRp, dibayar: sesi.dibayarRp ?? 0, kurang: sesi.kurangRp ?? 0,
+      saldo: [sesi.saldoSebelum, sesi.saldoSesudah],
+      emisi: { kg: sesi.emisiKg, sumber: sesi.sumberNama, fe: sesi.fe, label: KalkulatorEmisi.LABEL },
+      status: sesi.status, alasan: sesi.alasan,
+      catatan: 'Tarif dan FE adalah parameter contoh. Data pengguna bersifat fiktif.'
+    };
+  }
+}
+class SesiPengisian {
+  static #seq = 0;
+  static reset() { SesiPengisian.#seq = 0; }
+  #id;
+  constructor({ kendaraan, dispenser, gerbang, kalkulator, pengguna, targetSoc, menit }) {
+    this.#id = 'S-' + String(++SesiPengisian.#seq).padStart(3, '0');
+    // asosiasi: hanya referensi, tidak dimiliki
+    Object.assign(this, { kendaraan, dispenser, gerbang, kalkulator, pengguna, targetSoc });
+    this.socAwal = kendaraan.getSOC(); this.socAkhir = null;
+    this.tarif = dispenser.getTarifPerKwh();
+    this.energiKwh = 0; this.biayaRp = 0; this.emisiKg = 0;
+    this.status = 'MENUNGGU'; this.alasan = '';
+    this.menitMulai = menit; this.menitSelesai = null;
+    this.sumberNama = '—'; this.fe = 0; this.stasiun = '';
+  }
+  getId() { return this.#id; }
+  get aktif() { return this.status === 'AKTIF'; }
+  catat(kwh, sumber) {
+    this.energiKwh += kwh;
+    this.biayaRp = this.energiKwh * this.tarif;                       // Biaya = E × tarif
+    if (sumber) { this.sumberNama = sumber.getNama(); this.fe = sumber.getFaktorEmisi(); }
+    this.emisiKg += this.kalkulator.hitung(kwh, sumber);               // Emisi = E × FE
+  }
+}
+
+/* ---------- Koordinator: StasiunSPKLU ---------- */
+class StasiunSPKLU {
+  #nama; #trafo; #proteksi; #dispenser = []; #sumber = null; #sesi = []; #status = 'NORMAL';
+  modeBeban = 'trip';                    // 'trip' | 'proporsional'
+  constructor(nama, kapasitasKw) {
+    this.#nama = nama;
+    this.#trafo = new TransformatorDaya(kapasitasKw);   // komposisi: dibuat bersama stasiun
+    this.#proteksi = new ProteksiArusLebih();
+    Log.tulis(`[StasiunSPKLU dibuat] ${nama}`, 'ctor');
+  }
+  destroy() {
+    for (const s of [...this.#sesi]) this.hentikanSesi(s, 'stasiun dimatikan');
+    Log.tulis(`[~StasiunSPKLU] ${this.#nama}`, 'dtor');
+    this.#proteksi.destroy(); this.#trafo.destroy();    // urutan terbalik dari pembuatan
+    this.#dispenser = []; this.#sumber = null;          // agregasi: hanya referensi dilepas
+  }
+  getNama() { return this.#nama; }
+  kapasitasKw() { return this.#trafo.getKapasitasKw(); }
+  proteksi() { return this.#proteksi; }
+  status() { return this.#status; }
+  tambahDispenser(d) { if (d && !this.#dispenser.includes(d)) this.#dispenser.push(d); }
+  lepasDispenser(d) {
+    for (const s of this.#sesi.filter(x => x.dispenser === d)) this.hentikanSesi(s, 'dispenser dilepas');
+    this.#dispenser = this.#dispenser.filter(x => x !== d);
+  }
+  dispenser() { return [...this.#dispenser]; }
+  pasangSumber(s) { this.#sumber = s; }
+  sumber() { return this.#sumber; }
+  sesiAktif() { return [...this.#sesi]; }
+  sesiDari(k) { return this.#sesi.find(s => s.kendaraan === k) || null; }
+  bebanKw() { return this.#dispenser.reduce((a, d) => a + d.bebanKw(), 0); }
+  aturMode(m) { this.modeBeban = m; this.#proteksi.reset(); this.#status = 'NORMAL'; }
+  resetProteksi() { this.#proteksi.reset(); this.#status = 'NORMAL'; Log.tulis(`Proteksi ${this.#nama} direset`, 'info'); }
+
+  mulaiSesi({ kendaraan, dispenser, gerbang, kalkulator, pengguna, targetSoc = 100, menit = 0 }) {
+    const sesi = new SesiPengisian({ kendaraan, dispenser, gerbang, kalkulator, pengguna, targetSoc, menit });
+    sesi.stasiun = this.#nama; sesi.sumberNama = this.#sumber?.getNama() ?? '—'; sesi.fe = this.#sumber?.getFaktorEmisi() ?? 0;
+    const tolak = alasan => {
+      sesi.status = 'DITOLAK'; sesi.alasan = alasan; sesi.menitSelesai = menit; sesi.socAkhir = sesi.socAwal;
+      Log.tulis(`Sesi ${sesi.getId()} DITOLAK · ${kendaraan.getId()} · ${alasan}`, 'warn');
+      return { ok: false, sesi, pesan: alasan };
+    };
+    if (this.#sesi.some(s => s.kendaraan === kendaraan)) return tolak('kendaraan sudah punya sesi aktif');
+    if (!dispenser.kendaraan().includes(kendaraan)) return tolak('kendaraan belum terpasang pada dispenser');
+    const batas = Math.min(targetSoc, Konfigurasi.socPenuh);
+    if (kendaraan.getSOC() >= batas - EPS) return tolak(`SOC sudah ${fmt.n(kendaraan.getSOC(), 1)}% (target ${targetSoc}%)`);
+    const butuhKwh = (batas - kendaraan.getSOC()) / 100 * kendaraan.getKapasitasBaterai();
+    const estimasi = butuhKwh * sesi.tarif;
+    const v = gerbang.verifikasi(pengguna, estimasi);        // asosiasi: SesiPengisian → GerbangPembayaran
+    if (!v.ok) return tolak(v.pesan);
+    sesi.status = 'AKTIF'; sesi.estimasiRp = estimasi;
+    this.#sesi.push(sesi); dispenser.mulaiAlir(kendaraan);
+    Log.tulis(`Sesi ${sesi.getId()} dimulai · ${kendaraan.getId()} @ ${dispenser.getId()} · estimasi ${fmt.rp(estimasi)}`, 'sesi');
+    return { ok: true, sesi, pesan: v.pesan };
+  }
+  hentikanSesi(sesi, alasan, status = 'DIHENTIKAN') {
+    if (!this.#sesi.includes(sesi)) return null;
+    this.#sesi = this.#sesi.filter(s => s !== sesi);
+    sesi.dispenser.hentikanAlir(sesi.kendaraan);
+    sesi.status = status; sesi.alasan = alasan;
+    sesi.menitSelesai = Log.menit; sesi.socAkhir = sesi.kendaraan.getSOC();
+    sesi.gerbang.proses(sesi);
+    Log.tulis(`Sesi ${sesi.getId()} ${status === 'SELESAI' ? 'selesai' : 'dihentikan'} (${alasan}) · ${fmt.n(sesi.energiKwh, 2)} kWh · ${fmt.rp(sesi.biayaRp)}`, 'sesi');
+    return sesi;
+  }
+  simulasi(menit, { catat = false } = {}) {
+    const batas = this.kapasitasKw(), beban = this.bebanKw();
+    const info = { beban, batas, faktor: 1, status: 'NORMAL', penyaluran: [], dayaKw: 0, selesai: [] };
+    const ubah = (s, teks, jenis) => { if (this.#status !== s) { this.#status = s; Log.tulis(teks, jenis); } };
+    if (this.modeBeban === 'proporsional') {
+      info.faktor = this.#proteksi.faktorPembatasan(beban, batas);
+      info.status = info.faktor < 1 ? 'DIBATASI' : 'NORMAL';
+      if (info.status === 'DIBATASI') ubah('DIBATASI', `⚠ PEMBATASAN DAYA: beban ${fmt.n(beban, 0)} kW > ${fmt.n(batas, 0)} kW · faktor ${fmt.n(info.faktor, 4)}`, 'warn');
+      else ubah('NORMAL', 'Beban kembali normal', 'info');
+    } else if (!this.#proteksi.periksa(beban, batas, true)) {
+      info.status = 'TRIP';
+      ubah('TRIP', `!! PROTEKSI TRIP: beban ${fmt.n(beban, 0)} kW > ${fmt.n(batas, 0)} kW`, 'trip');
+      return info;                                       // pengisian dihentikan sementara
+    } else ubah('NORMAL', 'Beban kembali normal', 'info');
+
+    for (const d of this.#dispenser) {
+      const hasil = d.salurkan(menit, info.faktor);
+      let total = 0;
+      for (const r of hasil) {
+        const sesi = this.sesiDari(r.kendaraan);
+        if (sesi) sesi.catat(r.kwh, this.#sumber);
+        total += r.kwh;
+        info.penyaluran.push({ id: r.kendaraan.getId(), dispenser: d.getId(), kwh: r.kwh, kw: r.kwh * 60 / menit });
+      }
+      info.dayaKw += total * 60 / menit;
+      if (catat && hasil.length) Log.tulis(`  ${d.getId()} menyalurkan ${+total.toFixed(5)} kWh`, 'info');
+    }
+    for (const s of [...this.#sesi]) {                  // berhenti otomatis
+      const batasSoc = Math.min(s.targetSoc, Konfigurasi.socPenuh);
+      if (s.kendaraan.getSOC() >= batasSoc - EPS) { info.selesai.push(this.hentikanSesi(s, s.targetSoc >= 100 ? 'baterai penuh' : `target ${s.targetSoc}% tercapai`, 'SELESAI')); }
+      else if (s.biayaRp >= s.gerbang.saldoDari(s.pengguna) - EPS) { info.selesai.push(this.hentikanSesi(s, 'saldo habis')); }
+    }
+    return info;
+  }
+}
+
+/* ---------- Dunia: scope main() — pemilik objek agregasi ---------- */
+const Dunia = {
+  menit: 0, kecepatan: 15, berjalan: false, targetMenit: null, selesai: false,
+  stasiun: [], aktif: 0, objekMain: [], dispenser: [], kendaraan: [], sumber: [],
+  gerbang: null, kalkulator: null, riwayat: [], pemilik: new Map(),
+  info: new Map(), seri: new Map(), bukti: {}, _p: {},
+  on(n, f) { (Dunia._p[n] ||= []).push(f); },
+  emit(n, a) { (Dunia._p[n] || []).forEach(f => f(a)); },
+  pesan(teks, jenis = 'info', aksi = null) { Dunia.emit('toast', { teks, jenis, aksi }); },
+  stasiunAktif() { return Dunia.stasiun[Dunia.aktif] || null; },
+  stasiunDari(d) { return Dunia.stasiun.find(s => s.dispenser().includes(d)) || null; },
+  dispenserDari(k) { for (const s of Dunia.stasiun) for (const d of s.dispenser()) if (d.kendaraan().includes(k)) return d; return Dunia.dispenser.find(d => d.kendaraan().includes(k)) || null; },
+  kendaraanBebas() { return Dunia.kendaraan.filter(k => k.hidup && !Dunia.dispenser.some(d => d.kendaraan().includes(k))); },
+  dispenserBebas() { return Dunia.dispenser.filter(d => d.hidup && !Dunia.stasiunDari(d)); },
+
+  reset() {
+    Log.bersihkan(); Log.menit = 0; SesiPengisian.reset();
+    Object.assign(Dunia, { menit: 0, berjalan: false, targetMenit: null, selesai: false, stasiun: [], aktif: 0, objekMain: [], dispenser: [], kendaraan: [], sumber: [], riwayat: [] });
+    Dunia.info = new Map(); Dunia.seri = new Map(); Dunia.bukti = {}; Dunia.pemilik = new Map();
+    // urutan deklarasi seperti main() pada Lampiran B
+    const dc = new FastChargingDC('DC-01', 60.0), ac = new StandardChargingAC('AC-01', 7.4);
+    const mobil = new MobilListrik('MOBIL-1', 40.0, 85.0), motor = new MotorListrik('MOTOR-1', 5.0, 60.0), bus = new BusListrik('BUS-1', 300.0, 85.0);
+    const pln = new SumberJaringanPLN('PLN-JAMALI'), pv = new PanelSurya('PV-ATAP');
+    Dunia.kalkulator = new KalkulatorEmisi(); Dunia.gerbang = new GerbangPembayaran();
+    Dunia.dispenser = [dc, ac]; Dunia.kendaraan = [mobil, motor, bus]; Dunia.sumber = [pln, pv];
+    Dunia.objekMain = [dc, ac, mobil, motor, bus, pln, pv, Dunia.kalkulator, Dunia.gerbang];
+    for (const [n, s] of [['Dewi', 250000], ['Bagas', 100000], ['Armada Kota', 750000], ['Tamu', 5000]]) Dunia.gerbang.daftarkan(n, s);
+    Dunia.pemilik.set('MOBIL-1', 'Dewi'); Dunia.pemilik.set('MOTOR-1', 'Bagas'); Dunia.pemilik.set('BUS-1', 'Armada Kota');
+    Dunia.emit('struktur');
+  },
+  cekKosong(nama) { if (!nama || !nama.trim()) throw new Error('nama tidak boleh kosong'); },
+  idPakai(id) { return [...Dunia.kendaraan, ...Dunia.dispenser, ...Dunia.sumber].some(o => o.hidup && (o.getId ? o.getId() : o.getNama()) === id); },
+
+  buatStasiun(nama, kw) {
+    try {
+      Dunia.cekKosong(nama); nama = nama.trim();
+      if (Dunia.stasiun.some(s => s.getNama() === nama)) throw new Error(`stasiun "${nama}" sudah ada`);
+      const st = new StasiunSPKLU(nama, Number(kw));
+      st.pasangSumber(Dunia.sumber[0]);
+      Dunia.stasiun.push(st); Dunia.aktif = Dunia.stasiun.length - 1;
+      Dunia.emit('struktur'); return st;
+    } catch (e) { Dunia.pesan('Stasiun tidak dibuat: ' + e.message, 'err'); return null; }
+  },
+  hancurkanStasiun(st) {
+    const lines = []; const f = e => e && lines.push(e.teks);
+    const dispenser = st.dispenser().map(d => d.getId());
+    const kendaraan = st.dispenser().flatMap(d => d.kendaraan().map(k => k.getId()));
+    Log.dengar.add(f); st.destroy(); Log.dengar.delete(f);
+    Dunia.stasiun = Dunia.stasiun.filter(s => s !== st);
+    Dunia.aktif = Math.max(0, Math.min(Dunia.aktif, Dunia.stasiun.length - 1));
+    Dunia.info.delete(st);
+    Dunia.bukti.hancur = { nama: st.getNama(), lines, dispenser, kendaraan, menit: Dunia.menit };
+    Dunia.emit('struktur');
+  },
+  pasangDispenser(d, st) {
+    const lain = Dunia.stasiunDari(d);
+    if (lain) return Dunia.pesan(`${d.getId()} sudah terpasang di ${lain.getNama()}. Lepas dulu.`, 'err');
+    st.tambahDispenser(d); Log.tulis(`${d.getId()} dipasang ke ${st.getNama()} (agregasi)`, 'info'); Dunia.emit('struktur');
+  },
+  lepasDispenser(d) {
+    const st = Dunia.stasiunDari(d); if (!st) return;
+    st.lepasDispenser(d); Log.tulis(`${d.getId()} dilepas dari ${st.getNama()} — objek tetap hidup`, 'info'); Dunia.emit('struktur');
+  },
+  pasangKendaraan(k, d) {
+    const lain = Dunia.dispenserDari(k);
+    if (lain) return Dunia.pesan(`${k.getId()} sudah terpasang di ${lain.getId()}.`, 'err');
+    d.pasangKendaraan(k); Log.tulis(`${k.getId()} dipasang ke ${d.getId()} (agregasi)`, 'info'); Dunia.emit('struktur');
+  },
+  lepasKendaraan(k) {
+    const d = Dunia.dispenserDari(k); if (!d) return;
+    const st = Dunia.stasiunDari(d); const s = st?.sesiDari(k);
+    if (s) st.hentikanSesi(s, 'kendaraan dilepas');
+    d.lepasKendaraan(k); Log.tulis(`${k.getId()} dilepas dari ${d.getId()} — objek tetap hidup`, 'info'); Dunia.emit('struktur');
+  },
+  buatKendaraan(jenis, id, kap, soc, pemilik) {
+    try {
+      Dunia.cekKosong(id); id = id.trim();
+      if (Dunia.idPakai(id)) throw new Error(`ID "${id}" sudah dipakai`);
+      const K = { Mobil: MobilListrik, Motor: MotorListrik, Bus: BusListrik }[jenis];
+      const k = new K(id, Number(kap), Number(soc));
+      Dunia.kendaraan.push(k); Dunia.objekMain.push(k); Dunia.pemilik.set(id, pemilik || 'Tamu');
+      Dunia.emit('struktur'); return k;
+    } catch (e) { Dunia.pesan('Kendaraan ditolak: ' + e.message, 'err'); Log.tulis(`Pembuatan ${id} ditolak: ${e.message}`, 'warn'); return null; }
+  },
+  buatDispenser(jenis, id, daya) {
+    try {
+      Dunia.cekKosong(id); id = id.trim();
+      if (Dunia.idPakai(id)) throw new Error(`ID "${id}" sudah dipakai`);
+      const D = jenis === 'DC' ? FastChargingDC : StandardChargingAC;
+      const d = new D(id, Number(daya));
+      Dunia.dispenser.push(d); Dunia.objekMain.push(d); Dunia.emit('struktur'); return d;
+    } catch (e) { Dunia.pesan('Dispenser ditolak: ' + e.message, 'err'); Log.tulis(`Pembuatan ${id} ditolak: ${e.message}`, 'warn'); return null; }
+  },
+  buang(o) {                              // delete oleh pemilik (main()) — hanya bila tidak terpasang
+    const terpasang = o instanceof DispenserPengisi ? Dunia.stasiunDari(o) || o.jumlahTerpasang() > 0 : Dunia.dispenserDari(o);
+    if (terpasang) return Dunia.pesan('Lepas dulu sebelum menghapus agar tidak ada pointer menggantung.', 'err');
+    o.destroy();
+    Dunia.kendaraan = Dunia.kendaraan.filter(x => x !== o); Dunia.dispenser = Dunia.dispenser.filter(x => x !== o);
+    Dunia.objekMain = Dunia.objekMain.filter(x => x !== o); Dunia.emit('struktur');
+  },
+  mulaiSesi(k, target = 100) {
+    const d = Dunia.dispenserDari(k);
+    if (!d) return Dunia.pesan(`${k.getId()} belum terpasang pada dispenser`, 'err');
+    const st = Dunia.stasiunDari(d);
+    if (!st) return Dunia.pesan(`${d.getId()} belum terpasang pada stasiun`, 'err');
+    const h = st.mulaiSesi({ kendaraan: k, dispenser: d, gerbang: Dunia.gerbang, kalkulator: Dunia.kalkulator, pengguna: Dunia.pemilik.get(k.getId()), targetSoc: target, menit: Dunia.menit });
+    Dunia.riwayat.unshift(h.sesi);
+    if (!h.ok) Dunia.pesan(`Sesi ditolak: ${h.pesan}`, 'err');
+    Dunia.emit('struktur'); return h;
+  },
+  hentikanSesi(k) {
+    const st = Dunia.stasiun.find(s => s.sesiDari(k)); if (!st) return null;
+    const s = st.hentikanSesi(st.sesiDari(k), 'dihentikan pengguna');
+    Dunia.emit('struktur'); Dunia.emit('struk', s); return s;
+  },
+  langkah(menit = 1, catat = false) {
+    Dunia.menit += menit; Log.menit = Dunia.menit;
+    let berubah = false;
+    for (const st of Dunia.stasiun) {
+      const info = st.simulasi(menit, { catat });
+      Dunia.info.set(st, info);
+      if (!Dunia.seri.has(st)) Dunia.seri.set(st, []);
+      const s = Dunia.seri.get(st);
+      s.push({ m: Dunia.menit, nom: info.beban, akt: info.dayaKw, lim: info.batas, st: info.status });
+      if (s.length > 240) s.shift();
+      for (const sesi of info.selesai) { berubah = true; Dunia.pesan(`Sesi ${sesi.getId()} selesai · ${sesi.kendaraan.getId()} · ${fmt.rp(sesi.biayaRp)}`, 'ok', { label: 'Lihat struk', act: 'struk', sesi: sesi.getId() }); }
+      if (info.status !== (Dunia._st.get(st) || 'NORMAL')) berubah = true;
+      Dunia._st.set(st, info.status);
+    }
+    if (berubah) Dunia.emit('struktur');
+    Dunia.emit('tick');
+  },
+  _st: new WeakMap(),
+  cepat(menit) { for (let i = 0; i < menit; i++) Dunia.langkah(1, false); },
+  akhiriMain() {
+    for (const st of [...Dunia.stasiun].reverse()) Dunia.hancurkanStasiun(st);
+    Log.tulis('== Akhir main(): objek stack dihancurkan (urutan terbalik) ==', 'info');
+    for (const o of [...Dunia.objekMain].reverse()) if (o.hidup !== false) o.destroy();
+    Dunia.selesai = true; Dunia.berjalan = false; Dunia.emit('struktur');
+  }
+};
+
+/* =====================================================================
+   SKENARIO UJI U1–U11 (Tabel 8 proposal)
+   Setiap uji membangun objek sendiri dan memakai log terisolasi.
+   ===================================================================== */
+const Uji = (() => {
+  const dekat = (a, b, e = 1e-4) => Math.abs(a - b) <= e;
+  const rakit = () => {
+    const dc = new FastChargingDC('DC-01', 60), ac = new StandardChargingAC('AC-01', 7.4);
+    const mobil = new MobilListrik('MOBIL-1', 40, 85), motor = new MotorListrik('MOTOR-1', 5, 60), bus = new BusListrik('BUS-1', 300, 85);
+    return { dc, ac, mobil, motor, bus };
+  };
+  const dompet = (saldo = 1e7) => { const g = new GerbangPembayaran(); ['U'].forEach(n => g.daftarkan(n, saldo)); return g; };
+  const mulai = (st, k, d, g, kal) => st.mulaiSesi({ kendaraan: k, dispenser: d, gerbang: g, kalkulator: kal, pengguna: 'U', targetSoc: 100, menit: 0 });
+  const urut = (log, daftar) => { let i = -1; return daftar.every(p => { const j = log.findIndex((t, x) => x > i && t.startsWith(p)); if (j < 0) return false; i = j; return true; }); };
+
+  const daftar = [
+    { id: 'U1', judul: 'Perakitan stasiun (komposisi)', cpmk: '01', skenario: 'Buat StasiunSPKLU dengan kapasitas tertentu.', harapan: 'Log: transformator, proteksi, lalu stasiun dibuat.',
+      jalan(c) {
+        let st; const log = Log.tangkap(() => { st = new StasiunSPKLU('SPKLU-UNSOED', 200); }).map(e => e.teks);
+        c('Urutan log: TransformatorDaya → ProteksiArusLebih → StasiunSPKLU', urut(log, ['[TransformatorDaya dibuat]', '[ProteksiArusLebih dibuat]', '[StasiunSPKLU dibuat]']));
+        c('Kapasitas transformator = 200 kW', st.kapasitasKw() === 200);
+        Log.tangkap(() => st.destroy()); return log;
+      } },
+    { id: 'U2', judul: 'Pasang dispenser dan kendaraan (agregasi)', cpmk: '01', skenario: 'tambahDispenser() dan pasangKendaraan() dengan objek yang dibuat di luar stasiun.', harapan: 'Dispenser dan kendaraan terdaftar; jumlah slot sesuai.',
+      jalan(c) {
+        let log = []; Log.tangkap(() => {
+          const o = rakit(); const st = new StasiunSPKLU('S', 200);
+          st.tambahDispenser(o.dc); st.tambahDispenser(o.ac);
+          o.dc.pasangKendaraan(o.mobil); o.dc.pasangKendaraan(o.bus); o.ac.pasangKendaraan(o.motor);
+          c('2 dispenser terdaftar pada stasiun', st.dispenser().length === 2);
+          c('DC-01 menampung 2 kendaraan, AC-01 menampung 1', o.dc.jumlahTerpasang() === 2 && o.ac.jumlahTerpasang() === 1);
+          c('Pemasangan ganda ditolak (tidak ada duplikat slot)', o.dc.pasangKendaraan(o.mobil) === false && o.dc.jumlahTerpasang() === 2);
+          o.dc.lepasKendaraan(o.bus);
+          c('lepasKendaraan() mengurangi slot tanpa menghancurkan objek', o.dc.jumlahTerpasang() === 1 && o.bus.hidup);
+        }); return log;
+      } },
+    { id: 'U3', judul: 'Polimorfisme dinamis', cpmk: '02', skenario: 'Satu loop pada vector<KendaraanListrik*> memanggil terimaArus(1).', harapan: 'Energi diterima berbeda per tipe: 0,75; 1,00; 0,50 kWh.',
+      jalan(c) {
+        const log = Log.tangkap(() => {
+          const { mobil, motor, bus } = rakit(); const hasil = [];
+          for (const k of [mobil, motor, bus]) { const s = k.getEnergiKwh(); k.terimaArus(1); hasil.push(k.getEnergiKwh() - s); }
+          c(`MobilListrik (SOC 85%, θ 80%) menerima ${fmt.n(hasil[0])} kWh = 0,75`, dekat(hasil[0], 0.75));
+          c(`MotorListrik (SOC 60%, θ 90%) menerima ${fmt.n(hasil[1])} kWh = 1,00`, dekat(hasil[1], 1.0));
+          c(`BusListrik (SOC 85%, θ 70%) menerima ${fmt.n(hasil[2])} kWh = 0,50`, dekat(hasil[2], 0.5));
+          c('Pemanggilan sama, hasil berbeda (dynamic binding)', new Set(hasil.map(x => x.toFixed(4))).size === 3);
+          let abstrak = false; try { new KendaraanListrik('X', 1, 1); } catch { abstrak = true; }
+          c('Kelas abstrak KendaraanListrik tidak dapat diinstansiasi', abstrak);
+        }); return log.map(e => e.teks);
+      } },
+    { id: 'U4', judul: 'Pengisian simultan DC dan AC', cpmk: '02', skenario: 'Jalankan simulasi beberapa langkah waktu (urutan sama dengan Lampiran B).', harapan: 'Energi tersalur berbeda per dispenser; SOC naik wajar.',
+      jalan(c) {
+        let log = []; Log.tangkap(() => {
+          const o = rakit(), g = dompet(), kal = new KalkulatorEmisi(), st = new StasiunSPKLU('S', 200);
+          st.pasangSumber(new SumberJaringanPLN('PLN'));
+          [o.mobil, o.motor, o.bus].forEach(k => k.terimaArus(1));
+          st.tambahDispenser(o.dc); st.tambahDispenser(o.ac);
+          o.dc.pasangKendaraan(o.mobil); o.dc.pasangKendaraan(o.bus); o.ac.pasangKendaraan(o.motor);
+          [[o.mobil, o.dc], [o.bus, o.dc], [o.motor, o.ac]].forEach(([k, d]) => mulai(st, k, d, g, kal));
+          const i = st.simulasi(1);
+          const dcKwh = i.penyaluran.filter(p => p.dispenser === 'DC-01').reduce((a, p) => a + p.kwh, 0);
+          const acKwh = i.penyaluran.filter(p => p.dispenser === 'AC-01').reduce((a, p) => a + p.kwh, 0);
+          log.push(`DC-01 menyalurkan ${+dcKwh.toFixed(5)} kWh · AC-01 menyalurkan ${+acKwh.toFixed(5)} kWh`);
+          c(`DC-01 menyalurkan ${fmt.n(dcKwh, 5)} kWh (Lampiran B: 1,15069)`, dekat(dcKwh, 1.15069, 2e-5));
+          c(`AC-01 menyalurkan ${fmt.n(acKwh, 5)} kWh (Lampiran B: 0,12333)`, dekat(acKwh, 0.123333, 2e-5));
+          const soc0 = o.mobil.getSOC();
+          for (let m = 0; m < 10; m++) st.simulasi(1);
+          c('SOC mobil naik dan tetap ≤ 100%', o.mobil.getSOC() > soc0 && o.mobil.getSOC() <= 100);
+          c('Tiga sesi tercatat energi > 0', st.sesiAktif().every(s => s.energiKwh > 0));
+          st.destroy();
+        }); return log;
+      } },
+    { id: 'U5', judul: 'Enkapsulasi dan validasi', cpmk: '02', skenario: 'Kapasitas 0 atau negatif, SOC di luar 0–100, energi negatif.', harapan: 'Ditolak dengan pesan atau pengecualian; keadaan tidak rusak.',
+      jalan(c) {
+        Log.tangkap(() => {
+          const lempar = f => { try { f(); return null; } catch (e) { return e.message; } };
+          c('Kapasitas 0 ditolak', !!lempar(() => new MobilListrik('X', 0, 50)));
+          c('Kapasitas negatif ditolak', !!lempar(() => new MobilListrik('X', -5, 50)));
+          c('SOC awal 120% ditolak', !!lempar(() => new MobilListrik('X', 40, 120)));
+          c('SOC awal −1% ditolak', !!lempar(() => new MobilListrik('X', 40, -1)));
+          const m = new MobilListrik('M', 40, 50); const e0 = m.getEnergiKwh();
+          m.terimaArus(-3); m.terimaArus(NaN);
+          c('Energi negatif/NaN ditolak, energi tidak berubah', m.getEnergiKwh() === e0);
+          m.terimaArus(1e6);
+          c('Energi tidak pernah melebihi kapasitas', m.getEnergiKwh() <= m.getKapasitasBaterai() + EPS && m.getSOC() <= 100 + EPS);
+          c('Atribut private: energi tidak dapat diubah langsung', m.energiKwh === undefined && !Object.keys(m).some(k => k.includes('energi')));
+          c('Tarif negatif pada dispenser ditolak', !!lempar(() => new FastChargingDC('D', 60, -1)));
+        }); return [];
+      } },
+    { id: 'U6', judul: 'Berhenti otomatis di 100%', cpmk: '02', skenario: 'Isi kendaraan hingga penuh melalui sesi.', harapan: 'Energi tidak melebihi kapasitas; sesi berakhir.',
+      jalan(c) {
+        let log = []; Log.tangkap(() => {
+          const o = rakit(), g = dompet(), kal = new KalkulatorEmisi(), st = new StasiunSPKLU('S', 200);
+          st.pasangSumber(new SumberJaringanPLN('PLN')); st.tambahDispenser(o.ac); o.ac.pasangKendaraan(o.motor);
+          const h = mulai(st, o.motor, o.ac, g, kal); let m = 0;
+          while (st.sesiAktif().length && m < 5000) { st.simulasi(1); m++; }
+          const s = h.sesi;
+          log.push(`Sesi ${s.getId()} berakhir setelah ${m} menit · SOC ${fmt.n(o.motor.getSOC(), 2)}%`);
+          c(`Sesi berakhir otomatis (${m} menit)`, s.status === 'SELESAI');
+          c(`SOC akhir ${fmt.n(o.motor.getSOC(), 2)}% ≥ ambang penuh ${Konfigurasi.socPenuh}%`, o.motor.getSOC() >= Konfigurasi.socPenuh - EPS);
+          c('Energi tersimpan ≤ kapasitas 5 kWh', o.motor.getEnergiKwh() <= 5 + EPS);
+          const e = s.energiKwh; for (let i = 0; i < 5; i++) st.simulasi(1);
+          c('Setelah selesai tidak ada energi tambahan', s.energiKwh === e);
+          c('Energi sesi = selisih energi baterai', dekat(s.energiKwh, o.motor.getEnergiKwh() - 5 * 0.6, 1e-9));
+          st.destroy();
+        }); return log;
+      } },
+    { id: 'U7', judul: 'Proteksi arus lebih', cpmk: '01', skenario: 'Total beban dispenser melebihi kapasitas transformator.', harapan: 'Proteksi trip; pengisian dihentikan atau dibatasi.',
+      jalan(c) {
+        let log = []; Log.tangkap(() => {
+          const o = rakit(), g = dompet(), kal = new KalkulatorEmisi();
+          const kecil = new StasiunSPKLU('SPKLU-KECIL', 50); kecil.tambahDispenser(o.dc);
+          o.dc.pasangKendaraan(o.mobil); o.dc.pasangKendaraan(o.bus);
+          mulai(kecil, o.mobil, o.dc, g, kal); mulai(kecil, o.bus, o.dc, g, kal);
+          const e0 = o.mobil.getEnergiKwh() + o.bus.getEnergiKwh();
+          const i = kecil.simulasi(1);
+          log.push(`beban ${i.beban} kW > ${i.batas} kW → ${i.status}`);
+          c('Beban 120 kW > kapasitas 50 kW → status TRIP', i.status === 'TRIP' && i.beban === 120);
+          c('Tidak ada energi tersalur saat trip', o.mobil.getEnergiKwh() + o.bus.getEnergiKwh() === e0);
+          kecil.simulasi(1); c('Trip tertahan sampai reset manual', kecil.status() === 'TRIP');
+          kecil.aturMode('proporsional'); const j = kecil.simulasi(1);
+          c(`Mode proporsional: faktor ${fmt.n(j.faktor, 4)} = 50/120`, dekat(j.faktor, 50 / 120, 1e-9));
+          c('Daya nominal terbatas: Σ P′ = 50 kW', dekat(2 * 60 * j.faktor, 50, 1e-9));
+          c('Setiap kendaraan menerima ≤ P′·Δt/60 = 0,4167 kWh', j.penyaluran.every(p => p.kwh <= 25 / 60 + 1e-9));
+          kecil.destroy();
+        }); return log;
+      } },
+    { id: 'U8', judul: 'Bukti komposisi', cpmk: '01', skenario: 'Stasiun keluar dari scope.', harapan: 'Destruktor stasiun, lalu proteksi dan transformator tercetak.',
+      jalan(c) {
+        const log = Log.tangkap(() => { { const st = new StasiunSPKLU('SPKLU-UNSOED', 200); st.destroy(); } }).map(e => e.teks);
+        c('Urutan: ~StasiunSPKLU → ~ProteksiArusLebih → ~TransformatorDaya', urut(log, ['[~StasiunSPKLU]', '[~ProteksiArusLebih]', '[~TransformatorDaya]']));
+        c('Bagian komposisi dihancurkan bersama wadahnya (3 dari 3)', log.filter(t => t.startsWith('[~')).length === 3);
+        return log;
+      } },
+    { id: 'U9', judul: 'Bukti agregasi', cpmk: '01', skenario: 'Setelah stasiun hancur, akses dispenser dan kendaraan.', harapan: 'Keduanya masih hidup dan dapat diakses.',
+      jalan(c) {
+        let log = []; const semua = Log.tangkap(() => {
+          const o = rakit(); const st = new StasiunSPKLU('S', 200); st.tambahDispenser(o.dc); o.dc.pasangKendaraan(o.mobil);
+          const soc = o.mobil.getSOC(); const mulaiIdx = Log.entri.length;
+          st.destroy(); log = Log.entri.slice(mulaiIdx).map(e => e.teks);
+          c('Tidak ada destruktor dispenser/kendaraan saat stasiun hancur', !log.some(t => t.startsWith('[~DispenserPengisi]') || t.startsWith('[~KendaraanListrik]')));
+          c('DC-01 masih hidup dan dapat diakses', o.dc.hidup && o.dc.getDayaKw() === 60);
+          c(`MOBIL-1 masih hidup, SOC tetap ${fmt.n(soc, 1)}%`, o.mobil.hidup && o.mobil.getSOC() === soc);
+          c('Dispenser masih menyimpan referensi kendaraan', o.dc.jumlahTerpasang() === 1);
+          c('Dispenser dapat dipasang ke stasiun lain', (() => { const s2 = new StasiunSPKLU('S2', 100); s2.tambahDispenser(o.dc); const r = s2.dispenser().length === 1; s2.destroy(); return r; })());
+        }); return log;
+      } },
+    { id: 'U10', judul: 'Transaksi dan struk', cpmk: '01', skenario: 'Verifikasi saldo, hitung biaya, cetak struk; coba saldo kurang.', harapan: 'Struk benar (kWh, tarif, total); saldo kurang ditolak.',
+      jalan(c) {
+        let log = []; Log.tangkap(() => {
+          const o = rakit(), kal = new KalkulatorEmisi(), g = new GerbangPembayaran(); g.daftarkan('U', 100000); g.daftarkan('Miskin', 5000);
+          const st = new StasiunSPKLU('SPKLU-UNSOED', 200); st.pasangSumber(new SumberJaringanPLN('PLN')); st.tambahDispenser(o.dc); o.dc.pasangKendaraan(o.mobil);
+          const h = st.mulaiSesi({ kendaraan: o.mobil, dispenser: o.dc, gerbang: g, kalkulator: kal, pengguna: 'U', targetSoc: 100, menit: 0 });
+          c('Saldo Rp100.000 cukup → sesi dimulai', h.ok);
+          let m = 0; while (st.sesiAktif().length && m < 3000) { st.simulasi(1); m++; }
+          const s = h.sesi, struk = g.cetakStruk(s, st.getNama());
+          c(`Total = E × tarif = ${fmt.n(s.energiKwh, 3)} kWh × Rp3.000 = ${fmt.rp(s.biayaRp)}`, dekat(s.biayaRp, s.energiKwh * 3000, 1e-6));
+          c('Saldo berkurang tepat sebesar total', dekat(g.saldoDari('U'), 100000 - s.biayaRp, 1e-6));
+          c('Struk memuat kWh, tarif, dan total', struk.baris.some(b => b[0] === 'Energi') && struk.baris.some(b => b[0] === 'Tarif') && dekat(struk.total, s.biayaRp));
+          o.dc.pasangKendaraan(o.bus);
+          const tolak = st.mulaiSesi({ kendaraan: o.bus, dispenser: o.dc, gerbang: g, kalkulator: kal, pengguna: 'Miskin', targetSoc: 100, menit: m });
+          log.push(`Saldo kurang: ${tolak.pesan}`);
+          c('Saldo kurang ditolak (status DITOLAK)', !tolak.ok && tolak.sesi.status === 'DITOLAK');
+          c('Saldo tidak berubah dan tidak ada energi tersalur', g.saldoDari('Miskin') === 5000 && tolak.sesi.energiKwh === 0 && o.bus.getSOC() === 85);
+          st.destroy();
+        }); return log;
+      } },
+    { id: 'U11', judul: 'Emisi (modul tambahan)', cpmk: '02', skenario: 'Hitung emisi sesi untuk SumberJaringanPLN dan PanelSurya.', harapan: 'Emisi berbeda sesuai sumber; ada label bahwa FE adalah parameter contoh.',
+      jalan(c) {
+        Log.tangkap(() => {
+          const kal = new KalkulatorEmisi(), pln = new SumberJaringanPLN('PLN'), pv = new PanelSurya('PV');
+          const a = kal.hitung(10, pln), b = kal.hitung(10, pv);
+          c(`10 kWh × ${pln.getFaktorEmisi()} = ${fmt.n(a)} kg CO₂ (jaringan PLN)`, dekat(a, 8.7));
+          c(`10 kWh × ${pv.getFaktorEmisi()} = ${fmt.n(b, 3)} kg CO₂ (panel surya)`, dekat(b, 0.41));
+          c('Emisi berbeda menurut sumber listrik', a > b * 10);
+          c('Label parameter contoh tersedia', /parameter contoh/.test(KalkulatorEmisi.LABEL));
+          pln.aturFaktorEmisi(0.5); c('FE dapat diubah (parameter)', dekat(kal.hitung(10, pln), 5));
+          let ditolak = false; try { pln.aturFaktorEmisi(-1); } catch { ditolak = true; }
+          c('FE negatif ditolak', ditolak);
+          // sesi nyata: emisi sesi memakai sumber stasiun
+          const o = rakit(), g = dompet(), st = new StasiunSPKLU('S', 200); st.pasangSumber(pv); st.tambahDispenser(o.ac); o.ac.pasangKendaraan(o.motor);
+          const h = mulai(st, o.motor, o.ac, g, kal); let m = 0; while (st.sesiAktif().length && m < 3000) { st.simulasi(1); m++; }
+          c('Emisi sesi = energi sesi × FE sumber stasiun', dekat(h.sesi.emisiKg, h.sesi.energiKwh * 0.041, 1e-9));
+          st.destroy();
+        }); return [];
+      } }
+  ];
+
+  function jalankan(u) {
+    const cek = []; const c = (ket, lulus) => cek.push({ ket, lulus: !!lulus });
+    let log = [], galat = null;
+    try { log = u.jalan(c) || []; } catch (e) { galat = e.message; cek.push({ ket: 'Pengecualian tak terduga: ' + e.message, lulus: false }); }
+    return { id: u.id, judul: u.judul, cpmk: u.cpmk, skenario: u.skenario, harapan: u.harapan, cek, log, lulus: !galat && cek.length > 0 && cek.every(x => x.lulus) };
+  }
+  return { daftar, jalankan, semua: () => daftar.map(jalankan) };
+})();
+
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   UI — helper, tab Simulator, tab Objek & siklus hidup
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TABS = ['simulator', 'objek', 'transaksi', 'emisi', 'uji', 'model'];
+const UI = { tab: 'simulator', formStasiun: false, emisiE: null, ujiHasil: null, poli: null, agregasi: null, validasi: null, fokus: null };
+
+const IKON = {
+  Mobil: '<svg viewBox="0 0 40 24"><rect x="3" y="10" width="34" height="8" rx="3"/><path d="M9 10l4-6h14l4 6"/><circle cx="11" cy="19" r="3" fill="var(--surface-2)"/><circle cx="29" cy="19" r="3" fill="var(--surface-2)"/></svg>',
+  Motor: '<svg viewBox="0 0 40 24"><circle cx="9" cy="17" r="4.5"/><circle cx="31" cy="17" r="4.5"/><path d="M9 17l6-8h8l8 8M23 9l-3 8h-5M26 5h5"/></svg>',
+  Bus: '<svg viewBox="0 0 40 24"><rect x="3" y="3" width="34" height="15" rx="3"/><path d="M3 11h34M12 3v8M21 3v8M30 3v8"/><circle cx="11" cy="20" r="2.5" fill="var(--surface-2)"/><circle cx="29" cy="20" r="2.5" fill="var(--surface-2)"/></svg>',
+  pln: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L5 13h6l-1 9 8-12h-6z"/></svg>',
+  pv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>'
+};
+
+/* ---------- Toast & modal ---------- */
+function toast(t) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (t.jenis || ''); el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${esc(t.teks)}</span>` + (t.aksi ? `<button data-act="${t.aksi.act}" data-sesi="${t.aksi.sesi}">${esc(t.aksi.label)}</button>` : '');
+  $('#toasts').appendChild(el);
+  while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
+  setTimeout(() => el.remove(), t.aksi ? 7000 : 4200);
+}
+function bukaStruk(sesi) {
+  const s = Dunia.gerbang.cetakStruk(sesi, sesi.stasiun);
+  const r = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
+  $('#modal').innerHTML = `<div class="struk" role="dialog" aria-label="Struk transaksi"><button class="x" data-act="tutup-modal" aria-label="Tutup">×</button>
+    <h3>${esc(s.judul)}</h3><div class="c">STRUK TRANSAKSI · ${esc(s.no)}</div><hr>
+    ${s.baris.map(b => r(b[0], b[1])).join('')}<hr>
+    <div class="r tot"><span>TOTAL</span><span>${fmt.rp(s.total)}</span></div>
+    ${s.saldo[0] != null ? r('Saldo', `${fmt.rp(s.saldo[0])} → ${fmt.rp(s.saldo[1])}`) : ''}
+    ${s.kurang > 0 ? r('Kekurangan', fmt.rp(s.kurang)) : ''}
+    ${r('Status', s.status + (s.alasan ? ' · ' + s.alasan : ''))}<hr>
+    ${r('Sumber listrik', s.emisi.sumber)}${r('Emisi sesi', fmt.n(s.emisi.kg, 3) + ' kg CO₂')}${r('FE', fmt.n(s.emisi.fe, 3) + ' kg/kWh')}
+    <p class="note">${esc(s.emisi.label)} ${esc(s.catatan)}</p></div>`;
+  $('#modal').hidden = false; $('#modal .x').focus();
+}
+function tutupModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
+
+/* ---------- Tab ---------- */
+function tampilkan(tab) {
+  if (!TABS.includes(tab)) tab = 'simulator';
+  UI.tab = tab;
+  TABS.forEach(t => { $('#v-' + t).hidden = t !== tab; });
+  $$('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  try { history.replaceState(null, '', '#' + tab); } catch { /* sandbox */ }
+  renderAktif(); window.scrollTo({ top: 0 });
+}
+function renderAktif() {
+  ({ simulator: renderSim, objek: renderObjek, transaksi: renderTransaksi, emisi: renderEmisi, uji: renderUji, model: renderModel }[UI.tab])();
+}
+
+/* =====================================================================
+   TAB SIMULATOR
+   ===================================================================== */
+const KEC = [[1, '1'], [5, '5'], [15, '15'], [60, '60'], [300, '300']];
+function statusPill(s) { return { NORMAL: ['ok', 'Normal'], DIBATASI: ['warn', 'Daya dibatasi'], TRIP: ['crit', 'TRIP'] }[s] || ['idle', '—']; }
+
+function kontrolBar() {
+  return `<div class="ctlbar" role="group" aria-label="Kontrol waktu simulasi">
+    <button class="btn primary" data-act="toggle-jalan" id="btn-jalan">${Dunia.berjalan ? 'Jeda' : 'Jalankan'}</button>
+    <button class="btn" data-act="langkah" title="Maju 1 menit dan catat penyaluran ke log">+1 menit</button>
+    <span class="lbl">Kecepatan (menit simulasi per detik)</span>
+    <div class="seg" role="group">${KEC.map(([v, l]) => `<button data-act="kec" data-v="${v}" aria-pressed="${Dunia.kecepatan === v}">${l}×</button>`).join('')}</div>
+    <div class="sp"><button class="btn" data-act="reset-dunia">Reset simulasi</button></div></div>`;
+}
+function chipsStasiun() {
+  const chips = Dunia.stasiun.map((s, i) => `<button class="chip" data-act="pilih-stasiun" data-i="${i}" aria-pressed="${i === Dunia.aktif}">${esc(s.getNama())}<span class="muted" style="font-weight:500">${s.kapasitasKw()} kW</span></button>`).join('');
+  const form = UI.formStasiun ? `<form class="form-inline" data-form="stasiun">
+      <label class="f">Nama stasiun<input type="text" id="fs-nama" value="SPKLU-UNSOED" autocomplete="off"></label>
+      <label class="f">Kapasitas transformator (kW)<input type="number" id="fs-kw" value="200" min="1" step="any"></label>
+      <button class="btn primary" type="submit">Buat stasiun</button>
+      <button class="btn" type="button" data-act="preset" data-n="SPKLU-UNSOED" data-kw="200">200 kW</button>
+      <button class="btn" type="button" data-act="preset" data-n="SPKLU-KECIL" data-kw="50">50 kW (uji proteksi)</button>
+      <button class="btn" type="button" data-act="form-stasiun">Batal</button></form>` : '';
+  return `<div class="chips">${chips}<button class="chip add" data-act="form-stasiun" ${Dunia.selesai ? 'disabled' : ''}>+ Stasiun baru</button></div>${form}`;
+}
+function kosongStasiun() {
+  return `<div class="kosong"><h4>Belum ada stasiun</h4><p>Buat stasiun lebih dulu. Konstruktor akan membuat transformator dan proteksi (komposisi), lalu dispenser dan kendaraan dapat dipasang (agregasi).</p>
+  <p style="margin-top:12px"><button class="btn primary" data-act="preset" data-n="SPKLU-UNSOED" data-kw="200">Buat SPKLU-UNSOED (200 kW)</button></p></div>`;
+}
+function kartuVeh(k, d, st) {
+  const sesi = st.sesiDari(k), id = k.getId(), soc = k.getSOC();
+  const penuh = soc >= Konfigurasi.socPenuh - EPS;
+  const pem = Dunia.pemilik.get(id) || '—';
+  const est = (Math.min(100, Konfigurasi.socPenuh) - soc) / 100 * k.getKapasitasBaterai() * d.getTarifPerKwh();
+  const saldo = Dunia.gerbang.saldoDari(pem);
+  const aksi = sesi ? `<button class="btn sm danger" data-act="berhenti" data-k="${esc(id)}">Berhenti</button>`
+    : `<button class="btn sm primary" data-act="mulai" data-k="${esc(id)}" ${penuh ? 'disabled' : ''}>Mulai isi</button>`;
+  return `<div class="veh" data-veh="${esc(id)}"><div class="veh-ic">${IKON[k.jenis]}</div>
+    <div><div class="veh-top"><b>${esc(id)}</b><span class="tag">${k.jenis}</span><span class="muted small">${esc(pem)}</span><span class="vstate"></span></div>
+      <div class="bar" style="--theta:${k.ambangSoc}%" title="Daya mulai menurun setelah SOC ${k.ambangSoc}% (θ)"><i class="fill"></i><i class="th"></i></div>
+      <div class="veh-nums"><span>SOC <b class="v-soc"></b></span><span><b class="v-en"></b></span><span><b class="v-kw"></b></span></div>
+      ${sesi ? '' : `<div class="est ${saldo + EPS < est && !penuh ? 'kurang' : ''}">${penuh ? 'Baterai penuh' : `Estimasi sampai penuh ${fmt.rp(est)} · saldo ${fmt.rp(saldo)}${saldo + EPS < est ? ' (kurang)' : ''}`}</div>`}
+    </div><div class="veh-act">${aksi}<button class="btn sm" data-act="lepas-k" data-k="${esc(id)}">Lepas</button></div></div>`;
+}
+function kartuDisp(d, st) {
+  const bebas = Dunia.kendaraanBebas();
+  const ks = d.kendaraan();
+  return `<div class="drop"><div class="flowbox"><div class="flow v" id="fl-${esc(d.getId())}" style="--op:0"></div></div>
+  <div class="disp" data-disp="${esc(d.getId())}">
+    <div class="disp-h"><h4>${esc(d.getId())}</h4><span class="tag ${d.jenis.toLowerCase()}">${d.jenis === 'DC' ? 'DC cepat' : 'AC standar'}</span><span class="relb" title="Agregasi: stasiun menampung dispenser"><i class="rel agr"></i>agregasi</span>
+      <span class="sp"><button class="btn sm" data-act="lepas-d" data-d="${esc(d.getId())}" title="Lepas dari stasiun; objek tetap hidup">Lepas</button></span></div>
+    <div class="disp-meta"><span>${d.getDayaKw()} kW / konektor</span><span>${fmt.rp(d.getTarifPerKwh())}/kWh</span><span>Beban <b class="d-load"></b></span></div>
+    ${ks.length ? ks.map(k => kartuVeh(k, d, st)).join('') : '<div class="kosong" style="padding:14px">Slot kosong. Pasang kendaraan di bawah.</div>'}
+    <div class="slot-add"><select id="pk-${esc(d.getId())}" class="sm" aria-label="Kendaraan untuk dipasang ke ${esc(d.getId())}">${bebas.length ? bebas.map(k => `<option value="${esc(k.getId())}">${esc(k.getId())} · ${k.jenis} · SOC ${fmt.n(k.getSOC(), 0)}%</option>`).join('') : '<option value="">Tidak ada kendaraan bebas</option>'}</select>
+      <button class="btn sm" data-act="pasang-k" data-d="${esc(d.getId())}" ${bebas.length ? '' : 'disabled'}>Pasang</button></div>
+  </div></div>`;
+}
+function panggung(st) {
+  const sm = st.sumber(), kode = sm?.kode || 'pln';
+  const [pk, pt] = statusPill(st.status());
+  return `<section class="stage" aria-label="Stasiun ${esc(st.getNama())}">
+    <div class="st-head"><div><h2>${esc(st.getNama())}</h2><p class="sub">StasiunSPKLU · transformator ${st.kapasitasKw()} kW · ${Dunia.stasiun.length} stasiun aktif</p></div>
+      <div class="st-ctl"><span class="pill ${pk}" id="st-pill">${pt}</span>
+        <div class="seg" role="group" aria-label="Respons beban berlebih"><button data-act="mode" data-m="trip" aria-pressed="${st.modeBeban === 'trip'}" title="Beban melebihi kapasitas: proteksi memutus">Trip</button><button data-act="mode" data-m="proporsional" aria-pressed="${st.modeBeban === 'proporsional'}" title="Daya dibagi proporsional: P′ = P × Ptrafo/ΣP">Proporsional</button></div>
+        <button class="btn" data-act="reset-proteksi" id="btn-rp">Reset proteksi</button>
+        <button class="btn danger" data-act="hancurkan-stasiun" title="Panggil destruktor stasiun">Hancurkan stasiun</button></div></div>
+    <div class="legend" aria-label="Legenda relasi"><span><i class="rel komp"></i> komposisi (ikut musnah)</span><span><i class="rel agr"></i> agregasi (tetap hidup)</span><span>Garis bergerak = aliran energi</span></div>
+    <div class="box-st"><span class="cap">«StasiunSPKLU» ${esc(st.getNama())}</span>
+        <div class="core">
+          <div class="node sumber"><div style="display:flex;gap:10px;align-items:center"><div class="src-ic ${kode}" style="margin:0">${IKON[kode]}</div><div style="min-width:0"><h4>${esc(sm?.getNama() || 'Tanpa sumber')}</h4><span class="relb"><i class="rel agr"></i>agregasi 0..1</span></div></div>
+            <p class="small muted" style="margin:6px 0 6px">${esc(sm?.deskripsi() || '')}</p>
+            <select id="sel-sumber" class="sm" style="width:100%" aria-label="Sumber listrik stasiun">${Dunia.sumber.map(s => `<option value="${esc(s.getNama())}" ${s === sm ? 'selected' : ''}>${esc(s.getNama())} · FE ${s.getFaktorEmisi()}</option>`).join('')}</select></div>
+          <div class="flowbox"><div class="flow" id="fl-src" style="--op:0"></div></div>
+          <div class="node"><h4>TransformatorDaya <span class="relb"><i class="rel komp"></i>komposisi</span></h4>
+            <div class="big"><span id="n-nom">0</span> <small class="muted">/ ${st.kapasitasKw()} kW</small></div>
+            <div class="gauge" id="gauge"><i class="nom" id="g-nom"></i><i class="akt" id="g-akt"></i><span class="lim" id="g-lim"></span></div>
+            <div class="kv"><span class="muted">Daya aktual (setelah taper)</span><b id="n-akt">0 kW</b></div></div>
+          <div class="node protect" id="protect"><h4>ProteksiArusLebih <span class="relb"><i class="rel komp"></i>komposisi</span></h4>
+            <div><span class="pill ${pk}" id="pr-pill">${pt}</span></div>
+            <p class="small muted" id="pr-ket">Memeriksa beban terhadap kapasitas tiap menit simulasi.</p></div>
+        </div>
+        <div class="drops">${st.dispenser().map(d => kartuDisp(d, st)).join('') || '<div class="kosong" style="grid-column:1/-1;margin-top:12px"><h4>Belum ada dispenser</h4><p>Pasang DC-01 atau AC-01 dari panel “Objek di main()” di bawah.</p></div>'}</div>
+      </div></section>`;
+}
+function bengkel(st) {
+  const dBebas = Dunia.dispenserBebas(), kBebas = Dunia.kendaraanBebas();
+  const baris = (o, d) => `<div class="obj"><b>${esc(o.getId())}</b><span class="dim">${d}</span><span class="sp">${o instanceof DispenserPengisi && st ? `<button class="btn sm" data-act="pasang-d" data-d="${esc(o.getId())}">Pasang ke ${esc(st.getNama())}</button>` : ''}<button class="btn sm danger" data-act="buang" data-o="${esc(o.getId())}" title="delete oleh pemilik (main())">Hapus</button></span></div>`;
+  return `<section class="panel bengkel"><h3>Objek di main() <span class="relb">pemilik objek agregasi</span></h3>
+  <p class="small muted" style="margin-bottom:10px">Dispenser dan kendaraan dibuat serta dihapus di sini, bukan oleh stasiun. Karena itu stasiun tidak pernah memanggil <code>delete</code> pada keduanya.</p>
+  <div class="grid2">
+    <div><h4 class="small muted" style="margin-bottom:6px">Dispenser belum terpasang (${dBebas.length})</h4><div class="obj-list">${dBebas.map(d => baris(d, `${d.jenis} · ${d.getDayaKw()} kW`)).join('') || '<div class="small muted">Semua dispenser sedang terpasang.</div>'}</div></div>
+    <div><h4 class="small muted" style="margin-bottom:6px">Kendaraan belum terpasang (${kBebas.length})</h4><div class="obj-list">${kBebas.map(k => baris(k, `${k.jenis} · SOC ${fmt.n(k.getSOC(), 1)}% · ${esc(Dunia.pemilik.get(k.getId()) || '')}`)).join('') || '<div class="small muted">Semua kendaraan sedang terpasang.</div>'}</div></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <details class="acc"><summary>Buat kendaraan baru</summary><form class="in" data-form="kendaraan">
+      <label class="f">Jenis<select id="nk-jenis"><option>Mobil</option><option>Motor</option><option>Bus</option></select></label>
+      <label class="f">ID<input type="text" id="nk-id" value="MOBIL-2" autocomplete="off"></label>
+      <label class="f">Kapasitas (kWh)<input type="number" id="nk-kap" value="40" step="any"></label>
+      <label class="f">SOC awal (%)<input type="number" id="nk-soc" value="30" step="any"></label>
+      <label class="f">Pemilik<select id="nk-pem">${Dunia.gerbang.pengguna().map(p => `<option>${esc(p)}</option>`).join('')}</select></label>
+      <button class="btn primary" type="submit">Buat</button></form></details>
+    <details class="acc"><summary>Buat dispenser baru</summary><form class="in" data-form="dispenser">
+      <label class="f">Jenis<select id="nd-jenis"><option value="DC">DC cepat</option><option value="AC">AC standar</option></select></label>
+      <label class="f">ID<input type="text" id="nd-id" value="DC-02" autocomplete="off"></label>
+      <label class="f">Daya (kW)<input type="number" id="nd-daya" value="60" step="any"></label>
+      <button class="btn primary" type="submit">Buat</button></form></details>
+  </div></section>`;
+}
+function panelBeban(st) {
+  return `<section class="panel"><h3>Beban stasiun <span class="sp pill idle" id="b-pill">—</span></h3>
+    <div class="bigval"><span id="b-nom">0</span> <small>kW dari ${st ? st.kapasitasKw() : '—'} kW</small></div>
+    <p class="small muted" style="margin:4px 0 8px">Beban nominal = daya konektor × kendaraan yang sedang mengisi. Hijau: daya aktual setelah taper.</p>
+    ${st ? '<canvas id="cv" aria-label="Grafik beban terhadap waktu simulasi"></canvas>' : '<p class="small muted" style="margin:10px 0">Grafik beban muncul setelah stasiun dibuat.</p>'}
+    <div class="kv"><span class="muted">Faktor pembatasan</span><b id="b-fak">1,0000</b></div>
+    <div class="kv"><span class="muted">Energi tersalur (semua sesi)</span><b id="b-en">0 kWh</b></div></section>`;
+}
+function panelFeed() {
+  return `<section class="panel"><h3>Peristiwa &amp; log <button class="btn sm sp" data-act="tab" data-t="objek">Konsol penuh</button></h3><div class="feed" id="feed" role="log" aria-live="off"></div></section>`;
+}
+function renderSim() {
+  const st = Dunia.stasiunAktif();
+  $('#v-simulator').innerHTML = `${kontrolBar()}<div class="sim-grid"><div class="stack">${chipsStasiun()}${st ? panggung(st) : kosongStasiun()}${bengkel(st)}</div>
+    <aside class="side-col">${panelBeban(st)}${panelFeed()}</aside></div>`;
+  isiFeed($('#feed'), 16);
+  updateLive();
+}
+function updateLive() {
+  $('#clock-t').textContent = fmt.jam(Dunia.menit);
+  const bj = $('#btn-jalan'); if (bj) bj.textContent = Dunia.berjalan ? 'Jeda' : 'Jalankan';
+  if (UI.tab !== 'simulator') return;
+  const st = Dunia.stasiunAktif(); if (!st) return;
+  const info = Dunia.info.get(st) || { beban: st.bebanKw(), batas: st.kapasitasKw(), faktor: 1, status: st.status(), penyaluran: [], dayaKw: 0 };
+  const beban = st.bebanKw(), batas = st.kapasitasKw(), skala = Math.max(batas * 1.5, beban * 1.08);
+  const set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
+  set('n-nom', fmt.n(beban, 1)); set('n-akt', fmt.n(info.dayaKw, 1) + ' kW'); set('b-nom', fmt.n(beban, 1));
+  set('b-fak', fmt.n(info.faktor, 4));
+  const gn = $('#g-nom'), ga = $('#g-akt'), gl = $('#g-lim'), g = $('#gauge');
+  if (gn) { gn.style.width = (beban / skala * 100) + '%'; ga.style.width = Math.min(100, info.dayaKw / skala * 100) + '%'; gl.style.left = (batas / skala * 100) + '%'; g.classList.toggle('over', beban > batas + EPS); }
+  const stt = st.status(), [pk, pt] = statusPill(stt);
+  for (const id of ['st-pill', 'pr-pill', 'b-pill']) { const e = $('#' + id); if (e) { e.className = e.className.replace(/\b(ok|warn|crit|idle)\b/g, '') + ' ' + pk; e.textContent = pt; } }
+  const pr = $('#protect'); if (pr) { pr.classList.toggle('trip', stt === 'TRIP'); pr.classList.toggle('batas', stt === 'DIBATASI'); }
+  set('pr-ket', stt === 'TRIP' ? `Beban ${fmt.n(beban, 0)} kW melebihi ${batas} kW. Pengisian diputus sampai proteksi direset.` : stt === 'DIBATASI' ? `Beban ${fmt.n(beban, 0)} kW > ${batas} kW. Daya tiap konektor dikali ${fmt.n(info.faktor, 4)}.` : 'Memeriksa beban terhadap kapasitas tiap menit simulasi.');
+  const rp = $('#btn-rp'); if (rp) rp.disabled = stt !== 'TRIP';
+  const kwDisp = {}; info.penyaluran.forEach(p => { kwDisp[p.dispenser] = (kwDisp[p.dispenser] || 0) + p.kw; });
+  const kwVeh = {}; info.penyaluran.forEach(p => { kwVeh[p.id] = p.kw; });
+  const flow = (el, kw, maks, s) => { if (!el) return; el.style.setProperty('--op', kw > 0.01 || s === 'trip' ? (s === 'trip' ? 0.35 : 1) : 0); el.style.setProperty('--dur', (1.6 / (0.6 + 2.2 * Math.min(1, kw / Math.max(maks, 1)))) + 's'); el.dataset.s = s === 'TRIP' ? 'trip' : s === 'DIBATASI' ? 'batas' : ''; };
+  flow($('#fl-src'), info.dayaKw, batas, info.status === 'TRIP' ? 'trip' : stt);
+  for (const d of st.dispenser()) {
+    const kw = kwDisp[d.getId()] || 0, card = $(`[data-disp="${CSS.escape(d.getId())}"]`);
+    flow($('#fl-' + CSS.escape(d.getId())), kw, d.getDayaKw() * Math.max(1, d.jumlahAktif()), stt === 'TRIP' ? 'TRIP' : stt);
+    if (card) { card.classList.toggle('sedang', d.jumlahAktif() > 0 && stt !== 'TRIP'); const l = card.querySelector('.d-load'); if (l) l.textContent = fmt.n(d.bebanKw(), 1) + ' kW'; }
+  }
+  for (const row of $$('.veh')) {
+    const k = Dunia.kendaraan.find(x => x.getId() === row.dataset.veh); if (!k) continue;
+    const soc = k.getSOC(), sesi = st.sesiDari(k);
+    row.querySelector('.fill').style.width = soc + '%';
+    row.querySelector('.v-soc').textContent = fmt.pct(soc);
+    row.querySelector('.v-en').textContent = `${fmt.n(k.getEnergiKwh(), 2)}/${k.getKapasitasBaterai()} kWh`;
+    row.querySelector('.v-kw').textContent = fmt.n(kwVeh[k.getId()] || 0, 1) + ' kW';
+    row.classList.toggle('mengisi', !!sesi && stt !== 'TRIP'); row.classList.toggle('trip', !!sesi && stt === 'TRIP'); row.classList.toggle('penuh', !sesi && soc >= Konfigurasi.socPenuh - EPS);
+    row.querySelector('.vstate').textContent = sesi ? (stt === 'TRIP' ? 'Terhenti (trip)' : stt === 'DIBATASI' ? 'Mengisi · dibatasi' : 'Mengisi') : soc >= Konfigurasi.socPenuh - EPS ? 'Penuh' : 'Terpasang';
+  }
+  let total = 0; for (const r of Dunia.riwayat) total += r.energiKwh; set('b-en', fmt.n(total, 2) + ' kWh');
+  gambarChart(st);
+}
+function gambarChart(st) {
+  const cv = $('#cv'); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
+  const s = (Dunia.seri.get(st) || []).slice(-120), batas = st.kapasitasKw();
+  const L = 34, R = 6, T = 8, B = 16, w = W - L - R, h = H - T - B;
+  const ymax = Math.max(batas * 1.25, ...s.map(p => p.nom * 1.1), 10);
+  const Y = v => T + h - v / ymax * h, X = i => L + (s.length < 2 ? 0 : i / (s.length - 1) * w);
+  c.font = '10.5px ' + col('--f-body'); c.fillStyle = col('--ink-3'); c.strokeStyle = col('--line-2'); c.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const v = ymax * i / 4, y = Y(v); c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke(); c.textAlign = 'right'; c.fillText(Math.round(v), L - 5, y + 3.5); }
+  c.setLineDash([5, 4]); c.strokeStyle = col('--crit'); c.lineWidth = 1.5; c.beginPath(); c.moveTo(L, Y(batas)); c.lineTo(W - R, Y(batas)); c.stroke(); c.setLineDash([]);
+  if (s.length < 2) { c.fillStyle = col('--ink-3'); c.textAlign = 'center'; c.fillText('Mulai sesi dan jalankan waktu untuk melihat beban', W / 2, H / 2); return; }
+  c.beginPath(); s.forEach((p, i) => { const x = X(i), y = Y(p.nom); i ? (c.lineTo(x, Y(s[i - 1].nom)), c.lineTo(x, y)) : c.moveTo(x, y); });
+  c.strokeStyle = col('--volt'); c.lineWidth = 1.6; c.stroke();
+  c.beginPath(); c.moveTo(X(0), Y(0)); s.forEach((p, i) => c.lineTo(X(i), Y(p.akt))); c.lineTo(X(s.length - 1), Y(0)); c.closePath();
+  c.fillStyle = col('--brand-2') + '55'; c.fill();
+  c.beginPath(); s.forEach((p, i) => i ? c.lineTo(X(i), Y(p.akt)) : c.moveTo(X(i), Y(p.akt))); c.strokeStyle = col('--brand-2'); c.lineWidth = 2; c.stroke();
+  const last = s[s.length - 1]; c.fillStyle = col('--brand-2'); c.beginPath(); c.arc(X(s.length - 1), Y(last.akt), 3.5, 0, 7); c.fill();
+  c.fillStyle = col('--ink-3'); c.textAlign = 'left'; c.fillText(fmt.jam(s[0].m), L, H - 3); c.textAlign = 'right'; c.fillText(fmt.jam(last.m), W - R, H - 3);
+}
+
+/* ---------- Log: feed & konsol ---------- */
+function barisLog(e, lengkap) { return `<div class="ln ${e.jenis}" data-id="${e.id}"><span class="t">${fmt.jam(e.menit)}</span>${esc(e.teks)}</div>`; }
+function isiFeed(el, maks) { if (!el) return; el.innerHTML = Log.entri.slice(-maks).map(barisLog).join(''); el.scrollTop = el.scrollHeight; }
+Log.dengar.add(function onLog(e) {
+  if (!e) { $$('#feed, #konsol').forEach(el => el.innerHTML = ''); return; }
+  for (const [sel, maks] of [['#feed', 40], ['#konsol', 500]]) {
+    const el = $(sel); if (!el) continue;
+    el.insertAdjacentHTML('beforeend', barisLog(e).replace('class="ln ', 'class="ln baru '));
+    while (el.children.length > maks) el.firstChild.remove();
+    el.scrollTop = el.scrollHeight;
+  }
+  const m = /^\[(~?)(\w+)/.exec(e.teks);
+  if (m) { const kls = m[2] === 'StasiunSPKLU' ? 'StasiunSPKLU' : m[2]; $$(`[data-cls="${kls}"]`).forEach(g => { const c = m[1] ? 'pulse-d' : 'pulse-c'; g.classList.remove('pulse-c', 'pulse-d'); void g.getBoundingClientRect(); g.classList.add(c); setTimeout(() => g.classList.remove(c), 1100); }); }
+});
+
+/* =====================================================================
+   TAB OBJEK & SIKLUS HIDUP
+   ===================================================================== */
+function hitung(cls) {
+  if (Dunia.selesai) return 0;
+  const hidup = a => a.filter(x => x.hidup !== false);
+  return ({
+    MobilListrik: () => hidup(Dunia.kendaraan).filter(k => k instanceof MobilListrik).length,
+    MotorListrik: () => hidup(Dunia.kendaraan).filter(k => k instanceof MotorListrik).length,
+    BusListrik: () => hidup(Dunia.kendaraan).filter(k => k instanceof BusListrik).length,
+    FastChargingDC: () => hidup(Dunia.dispenser).filter(d => d instanceof FastChargingDC).length,
+    StandardChargingAC: () => hidup(Dunia.dispenser).filter(d => d instanceof StandardChargingAC).length,
+    SumberJaringanPLN: () => Dunia.sumber.filter(s => s instanceof SumberJaringanPLN).length,
+    PanelSurya: () => Dunia.sumber.filter(s => s instanceof PanelSurya).length,
+    StasiunSPKLU: () => Dunia.stasiun.length, TransformatorDaya: () => Dunia.stasiun.length, ProteksiArusLebih: () => Dunia.stasiun.length,
+    SesiPengisian: () => Dunia.riwayat.length, GerbangPembayaran: () => 1, KalkulatorEmisi: () => 1
+  }[cls] || (() => null))();
+}
+const KOTAK = [
+  ['StasiunSPKLU', 560, 16], ['TransformatorDaya', 290, 16], ['ProteksiArusLebih', 830, 16],
+  ['KendaraanListrik', 20, 150, 1], ['DispenserPengisi', 290, 150, 1], ['SumberEnergi', 560, 150, 1], ['SesiPengisian', 830, 150],
+  ['MobilListrik', 44, 224, 0, 176], ['MotorListrik', 44, 278, 0, 176], ['BusListrik', 44, 332, 0, 176],
+  ['FastChargingDC', 314, 224, 0, 176], ['StandardChargingAC', 314, 278, 0, 176],
+  ['SumberJaringanPLN', 584, 224, 0, 176], ['PanelSurya', 584, 278, 0, 176],
+  ['GerbangPembayaran', 830, 290], ['KalkulatorEmisi', 830, 400]
+];
+const PAD = (a) => 'M' + a.map(p => p.join(' ')).join(' L');
+const EDGE = [
+  ['komposisi', [[560, 41], [490, 41]], 'start', 'm-komp'], ['komposisi', [[760, 41], [830, 41]], 'start', 'm-komp'],
+  ['agregasi', [[600, 66], [600, 108], [390, 108], [390, 150]], 'start', 'm-agr'], ['agregasi', [[290, 175], [220, 175]], 'start', 'm-agr'], ['agregasi', [[660, 66], [660, 150]], 'start', 'm-agr'],
+  ['asosiasi', [[720, 66], [720, 108], [930, 108], [930, 150]], 'end', 'm-open'], ['asosiasi', [[930, 200], [930, 290]], 'end', 'm-open'],
+  ['asosiasi', [[830, 168], [805, 168], [805, 430], [830, 430]], 'end', 'm-open'], ['asosiasi', [[830, 415], [780, 415], [780, 188], [760, 188]], 'end', 'm-open'],
+  ['asosiasi', [[860, 150], [860, 128], [410, 128], [410, 150]], 'end', 'm-open'], ['asosiasi', [[880, 150], [880, 118], [120, 118], [120, 150]], 'end', 'm-open'],
+  ['pewarisan', [[32, 357], [32, 200]], 'end', 'm-tri'], ['pewarisan', [[302, 303], [302, 200]], 'end', 'm-tri'], ['pewarisan', [[572, 303], [572, 200]], 'end', 'm-tri'],
+  ...[[32, 249, 44], [32, 303, 44], [32, 357, 44], [302, 249, 314], [302, 303, 314], [572, 249, 584], [572, 303, 584]].map(([x, y, x2]) => ['pewarisan', [[x, y], [x2, y]], null, null])
+];
+const LB = [['0..*', 226, 168, 'agregasi'], ['0..*', 356, 146, 'agregasi'], ['0..1', 666, 144, 'agregasi'], ['1:1', 504, 36, 'komposisi'], ['1:1', 780, 36, 'komposisi'], ['0..*', 936, 144, 'asosiasi']];
+const PENJELASAN = {
+  null: 'Klik salah satu jenis relasi untuk menyorotnya pada diagram. Angka ×n adalah jumlah instans yang hidup sekarang dan berkedip saat konstruktor atau destruktor dipanggil.',
+  komposisi: 'Komposisi ◆ — StasiunSPKLU memiliki TransformatorDaya dan ProteksiArusLebih (1:1). Keduanya dibuat di konstruktor stasiun dan musnah bersamanya. Bukti: U1 dan U8.',
+  agregasi: 'Agregasi ◇ — stasiun menampung dispenser (1:0..*), dispenser menampung kendaraan (1:0..*), stasiun menampung satu sumber energi (0..1). Komponen hidup mandiri, dapat dipasang dan dilepas, tidak ikut musnah. Bukti: U2 dan U9.',
+  asosiasi: 'Asosiasi → — SesiPengisian memakai GerbangPembayaran, KendaraanListrik, DispenserPengisi, dan KalkulatorEmisi; KalkulatorEmisi memakai SumberEnergi. Hanya referensi, tanpa kepemilikan. Bukti: U10 dan U11.',
+  pewarisan: 'Pewarisan △ — Mobil, Motor, Bus mewarisi KendaraanListrik; DC dan AC mewarisi DispenserPengisi; PLN dan Panel Surya mewarisi SumberEnergi. Logika bersama (taper, validasi energi) ada di induk. Bukti: U3 dan U4.'
+};
+function svgUML() {
+  const abs = new Set(['KendaraanListrik', 'DispenserPengisi', 'SumberEnergi']);
+  const kotak = KOTAK.map(([n, x, y, a, w = 200]) => { const j = hitung(n); return `<g class="cls ${a ? 'abs' : ''}" data-cls="${n}"><rect class="u-box ${a ? 'abs' : ''}" x="${x}" y="${y}" width="${w}" height="50" rx="8"/><text class="u-nm" x="${x + w / 2}" y="${y + 22}">${n}</text><text class="u-sub" x="${x + w / 2}" y="${y + 39}">${abs.has(n) ? '«abstrak»' : '×' + j + ' hidup'}</text></g>`; }).join('');
+  const garis = EDGE.map(([t, pts, pos, mk]) => `<path class="edge e-${t}" d="${PAD(pts)}" ${pos === 'start' ? `marker-start="url(#${mk})"` : pos === 'end' ? `marker-end="url(#${mk})"` : ''}/>`).join('');
+  const lab = LB.map(([t, x, y, k]) => `<text class="u-lb ed-l l-${k}" x="${x}" y="${y}">${t}</text>`).join('');
+  return `<svg class="uml" viewBox="0 0 1050 470" ${UI.fokus ? `data-fokus="${UI.fokus}"` : ''} role="img" aria-label="Diagram kelas: 16 kelas dengan relasi komposisi, agregasi, asosiasi, dan pewarisan"><defs>
+    <marker id="m-komp" viewBox="0 0 16 10" refX="0" refY="5" markerWidth="16" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path class="mk" d="M0 5L8 0L16 5L8 10Z"/></marker>
+    <marker id="m-agr" viewBox="0 0 16 10" refX="0" refY="5" markerWidth="16" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path class="mk hollow" d="M0 5L8 0L16 5L8 10Z"/></marker>
+    <marker id="m-tri" viewBox="0 0 14 12" refX="14" refY="6" markerWidth="14" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path class="mk hollow" d="M0 0L14 6L0 12Z"/></marker>
+    <marker id="m-open" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path class="mk open" d="M0 0L10 5L0 10"/></marker></defs>${garis}${lab}${kotak}</svg>`;
+}
+function renderObjek() {
+  const vs = Dunia.kendaraan.filter(k => k.hidup);
+  $('#v-objek').innerHTML = `<div class="sec-title"><div><h2>Objek &amp; siklus hidup</h2><p>Setiap kelas pada Tabel 6 proposal. Semua log di bawah berasal dari konstruktor dan destruktor yang benar-benar dipanggil oleh simulator.</p></div></div>
+  <div class="stack">
+  <section class="panel"><h3>Diagram kelas hidup <span class="tag">16 kelas · 12 inti + 4 emisi</span></h3>
+    <div class="uml-wrap" id="uml">${svgUML()}</div>
+    <div class="fokus-btns" role="group" aria-label="Sorot jenis relasi">
+      ${[[null, 'Semua'], ['komposisi', '◆ Komposisi'], ['agregasi', '◇ Agregasi'], ['asosiasi', '→ Asosiasi'], ['pewarisan', '△ Pewarisan']].map(([k, l]) => `<button class="btn sm" data-act="fokus" data-k="${k}" aria-pressed="${UI.fokus === k}">${l}</button>`).join('')}</div>
+    <p class="msg" id="fokus-ket" style="margin-top:10px">${PENJELASAN[UI.fokus]}</p></section>
+  <div class="obj-grid">
+    <section class="panel"><h3>Konsol (log konstruktor &amp; destruktor)<button class="btn sm sp" data-act="akhiri-main" ${Dunia.selesai ? 'disabled' : ''} title="Hancurkan semua objek main() dalam urutan terbalik">Akhiri main()</button></h3>
+      <div class="console" id="konsol" role="log"></div>
+      <p class="small muted" style="margin-top:8px">Hijau: konstruktor. Kuning: destruktor. Merah: proteksi trip. Biru: sesi. Urutan destruktor mengikuti kaidah C++: badan stasiun dulu, lalu anggota komposisi dalam urutan terbalik.</p></section>
+    <div class="stack">
+      <section class="panel"><h3>U3 · Polimorfisme dinamis</h3>
+        <div class="code"><span class="c">// satu loop, satu pemanggilan</span>
+<span class="k">for</span> (<span class="k">auto</span>* k : semua)
+    k-&gt;<b>terimaArus</b>(1.0);</div>
+        <p style="margin-top:8px"><button class="btn primary" data-act="poli" ${vs.length ? '' : 'disabled'}>Jalankan pada ${vs.length} kendaraan</button></p>
+        ${UI.poli ? tabelPoli() : '<p class="small muted" style="margin-top:8px">Menawarkan 1 kWh ke setiap kendaraan di main(). Hasilnya berbeda karena θ tiap tipe berbeda. Ini mengubah SOC kendaraan yang sedang ada, persis seperti Lampiran B.</p>'}</section>
+      <section class="panel"><h3>U8 · U9 · Komposisi dan agregasi</h3>
+        <p class="small muted">Hancurkan stasiun aktif, lalu periksa apakah objek agregasi masih hidup.</p>
+        <p style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" data-act="hancurkan-stasiun" ${Dunia.stasiunAktif() ? '' : 'disabled'}>Hancurkan ${esc(Dunia.stasiunAktif()?.getNama() || 'stasiun')}</button><button class="btn" data-act="agregasi" ${Dunia.bukti.hancur ? '' : 'disabled'}>Periksa objek agregasi</button></p>
+        ${buktiHancur()}</section>
+      <section class="panel"><h3>U5 · Enkapsulasi dan validasi</h3>
+        <form data-form="validasi"><div class="form-row"><label class="f">Jenis<select id="v-jenis"><option>Mobil</option><option>Motor</option><option>Bus</option></select></label>
+          <label class="f">Kapasitas (kWh)<input type="number" id="v-kap" value="0" step="any"></label><label class="f">SOC awal (%)<input type="number" id="v-soc" value="50" step="any"></label></div>
+          <button class="btn" type="submit">Coba buat objek</button></form>
+        <form data-form="energi" class="form-row" style="margin-top:10px"><label class="f">Kendaraan<select id="e-k">${vs.map(k => `<option>${esc(k.getId())}</option>`).join('')}</select></label>
+          <label class="f">Tawarkan (kWh)<input type="number" id="e-v" value="-1" step="any"></label><button class="btn" type="submit" ${vs.length ? '' : 'disabled'}>Panggil terimaArus()</button></form>
+        ${UI.validasi ? `<div class="msg ${UI.validasi.ok ? 'ok' : 'err'}">${esc(UI.validasi.teks)}</div>` : ''}</section>
+    </div></div></div>`;
+  isiFeed($('#konsol'), 500);
+}
+function tabelPoli() {
+  return `<div class="tbl-wrap"><table style="margin-top:8px"><thead><tr><th>Objek</th><th>Tipe sebenarnya</th><th class="r">θ</th><th class="r">SOC awal</th><th class="r">Diterima</th></tr></thead><tbody>
+  ${UI.poli.map(r => `<tr><td><b>${esc(r.id)}</b></td><td class="mono">${r.tipe}</td><td class="r">${r.theta}%</td><td class="r">${fmt.n(r.soc, 1)}%</td><td class="r"><b>${fmt.n(r.dapat, 4)}</b> kWh</td></tr>`).join('')}</tbody></table></div>`;
+}
+function buktiHancur() {
+  const b = Dunia.bukti.hancur; if (!b) return '';
+  const ag = UI.agregasi;
+  return `<div class="msg" style="margin-top:10px"><b>${esc(b.nama)}</b> dihancurkan pada menit ${b.menit}. Log destruktor:<div class="code" style="margin-top:6px">${b.lines.map(esc).join('\n')}</div>
+    <p class="small muted" style="margin-top:6px">Dispenser terpasang saat itu: ${b.dispenser.join(', ') || '—'} · kendaraan: ${b.kendaraan.join(', ') || '—'}. Tidak ada destruktor milik keduanya pada log di atas.</p>
+    ${ag ? `<div class="res">${ag.map(r => `<div class="row"><span class="${r.ok ? 'ok-i' : 'no-i'}">${r.ok ? '✓' : '✗'}</span><span>${esc(r.teks)}</span></div>`).join('')}</div>` : ''}</div>`;
+}
+function jalankanPoli() {
+  const vs = Dunia.kendaraan.filter(k => k.hidup), hasil = [];
+  Log.tulis('== Polimorfisme: satu loop, satu pemanggilan ==', 'info');
+  for (const k of vs) {                     // vector<KendaraanListrik*>: satu pemanggilan untuk semua tipe
+    const s0 = k.getEnergiKwh(), soc = k.getSOC();
+    k.terimaArus(1.0);
+    const dapat = k.getEnergiKwh() - s0;
+    hasil.push({ id: k.getId(), tipe: k.constructor.name, theta: k.ambangSoc, soc, dapat });
+    Log.tulis(`  ${k.getId()} SOC awal ${+soc.toFixed(4)}% | menerima ${+dapat.toFixed(5)} dari 1 kWh`, 'info');
+  }
+  UI.poli = hasil; Dunia.emit('struktur');
+}
+function periksaAgregasi() {
+  const b = Dunia.bukti.hancur; if (!b) return Dunia.pesan('Hancurkan stasiun lebih dulu.', 'err');
+  const r = [];
+  for (const d of Dunia.dispenser.filter(x => x.hidup)) r.push({ ok: true, teks: `${d.getId()} masih hidup dan dapat diakses · ${d.getDayaKw()} kW · ${d.jumlahTerpasang()} kendaraan terpasang` });
+  for (const k of Dunia.kendaraan.filter(x => x.hidup)) r.push({ ok: true, teks: `${k.getId()} masih hidup · SOC ${fmt.n(k.getSOC(), 4)}% (${k.constructor.name})` });
+  if (Dunia.stasiun.length === 0 && !Dunia.dispenser.some(d => d.hidup)) r.push({ ok: false, teks: 'Tidak ada objek agregasi yang tersisa.' });
+  UI.agregasi = r; Log.tulis(`Pemeriksaan agregasi: ${r.filter(x => x.ok).length} objek masih hidup setelah ${b.nama} dihancurkan`, 'info'); Dunia.emit('struktur');
+}
+
+/* =====================================================================
+   TAB TRANSAKSI, EMISI, UJI, MODEL
+   ===================================================================== */
+function renderTransaksi() {
+  const peng = Dunia.gerbang.pengguna(), tarif = t => Dunia.dispenser.find(d => d.jenis === t)?.getTarifPerKwh() ?? (t === 'DC' ? 3000 : 2500);
+  const total = Dunia.riwayat.filter(s => s.status !== 'DITOLAK').reduce((a, s) => a + s.biayaRp, 0);
+  $('#v-transaksi').innerHTML = `<div class="sec-title"><div><h2>Transaksi</h2><p>GerbangPembayaran memverifikasi saldo sebelum sesi dimulai dan memproses biaya saat sesi berakhir. Semua pengguna dan saldo bersifat fiktif.</p></div></div>
+  <div class="sim-grid" style="grid-template-columns:minmax(0,1fr) 360px"><div class="stack">
+    <section class="panel"><h3>Riwayat sesi <span class="tag">${Dunia.riwayat.length} sesi</span><span class="sp small muted">Total tertagih ${fmt.rp(total)}</span></h3>
+    ${Dunia.riwayat.length ? `<div class="tbl-wrap"><table><thead><tr><th>Sesi</th><th>Kendaraan</th><th>Dispenser</th><th class="r">Energi</th><th class="r">Tarif</th><th class="r">Total</th><th class="r">Emisi</th><th>Status</th><th></th></tr></thead><tbody>
+      ${Dunia.riwayat.map(s => `<tr><td class="mono">${s.getId()}</td><td><b>${esc(s.kendaraan.getId())}</b><div class="small muted">${esc(s.pengguna)}</div></td><td>${esc(s.dispenser.getId())}</td>
+        <td class="r">${fmt.n(s.energiKwh, 2)} kWh</td><td class="r">${fmt.rp(s.tarif)}</td><td class="r"><b>${fmt.rp(s.biayaRp)}</b></td><td class="r">${fmt.n(s.emisiKg, 2)} kg</td>
+        <td><span class="st-badge ${s.status}">${s.status}</span>${s.alasan ? `<div class="small muted" style="max-width:220px;white-space:normal">${esc(s.alasan)}</div>` : ''}</td><td><button class="btn sm" data-act="struk" data-sesi="${s.getId()}">Struk</button></td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="kosong"><h4>Belum ada transaksi</h4><p>Pasang kendaraan pada dispenser di tab Simulator, lalu tekan “Mulai isi”. Sesi yang ditolak karena saldo kurang juga tercatat di sini.</p><p style="margin-top:12px"><button class="btn primary" data-act="tab" data-t="simulator">Buka Simulator</button></p></div>`}
+    </section>
+    <section class="panel"><h3>Tarif per kWh <span class="tag">parameter contoh</span></h3>
+      <form class="form-row" data-form="tarif"><label class="f">Dispenser DC (Rp/kWh)<input type="number" id="t-dc" value="${tarif('DC')}" min="0" step="100"></label>
+      <label class="f">Dispenser AC (Rp/kWh)<input type="number" id="t-ac" value="${tarif('AC')}" min="0" step="100"></label><button class="btn" type="submit">Terapkan</button></form>
+      <p class="small muted">Tarif disimpan pada setiap dispenser dan dikunci di awal sesi (biaya = E × tarif). Nilai ini contoh dari Tabel 14 proposal, bukan tarif resmi PLN. Sesi yang sedang berjalan tidak berubah.</p></section></div>
+  <aside class="stack"><section class="panel"><h3>Dompet pengguna <span class="tag">fiktif</span></h3><div class="stack">
+    ${peng.map(n => `<div class="wallet"><span class="n">${esc(n)}</span><span class="s">${fmt.rp(Dunia.gerbang.saldoDari(n))}</span><div class="small muted">${[...Dunia.pemilik].filter(([, o]) => o === n).map(([id]) => id).join(', ') || 'Belum punya kendaraan'}</div>
+      <div class="btns">${[50000, 100000, 500000].map(j => `<button class="btn sm" data-act="topup" data-n="${esc(n)}" data-j="${j}">+${fmt.rp(j)}</button>`).join('')}</div></div>`).join('')}</div></section></aside></div>`;
+}
+
+function ringkasEmisi() {
+  const g = {}; for (const s of Dunia.riwayat.filter(s => s.status !== 'DITOLAK' && s.energiKwh > 0)) { (g[s.sumberNama] ||= { e: 0, kg: 0, n: 0 }); g[s.sumberNama].e += s.energiKwh; g[s.sumberNama].kg += s.emisiKg; g[s.sumberNama].n++; }
+  return g;
+}
+function renderEmisi() {
+  const [pln, pv] = Dunia.sumber, agg = ringkasEmisi();
+  const totalE = Object.values(agg).reduce((a, x) => a + x.e, 0);
+  if (UI.emisiE == null) UI.emisiE = totalE > 0 ? +totalE.toFixed(2) : 30;
+  $('#v-emisi').innerHTML = `<div class="sec-title"><div><h2>Emisi pengisian</h2><p>Emisi = E × FE. Besarnya bergantung pada sumber listrik yang dipakai mengisi, bukan pada kendaraannya. Modul ini hanya memodelkan segmen pengisian.</p></div></div>
+  <div class="stack">
+  <section class="panel"><h3>Tiga titik klaim “ramah lingkungan” <span class="tag">Tabel 2 proposal</span></h3>
+    <div class="rantai"><div class="seg-n"><h4>Hulu</h4><p class="small muted" style="margin-top:4px">Penambangan dan peleburan nikel: deforestasi, polusi, kondisi kerja, PLTU captive.</p><span class="st">Tidak dimodelkan</span></div>
+    <div class="seg-n modeled"><h4>Tengah: listrik untuk mengisi</h4><p class="small" style="margin-top:4px">Batu bara ± 65% listrik dan bauran EBT 15,75% pada akhir 2025 menurut proposal [6]. Di sini FE sumber menjadi parameter.</p><span class="st">Dimodelkan oleh simulator ini</span></div>
+    <div class="seg-n"><h4>Hilir</h4><p class="small muted" style="margin-top:4px">Akhir masa pakai baterai: daur ulang dan pemanfaatan kembali.</p><span class="st">Tidak dimodelkan</span></div></div></section>
+  <div class="grid2">
+    <section class="panel"><h3>Bandingkan sumber listrik</h3>
+      <label class="f" style="max-width:260px">Energi sesi (kWh)<input type="number" id="em-e" value="${UI.emisiE}" min="0" step="any"></label>
+      <div class="bars" id="em-bars"></div>
+      <p class="small muted" style="margin-top:10px" id="em-sel"></p></section>
+    <section class="panel"><h3>Faktor emisi (FE) <span class="tag">parameter contoh</span></h3>
+      <form class="stack" data-form="fe">
+        ${[pln, pv].map((s, i) => `<label class="f">${esc(s.getNama())} · ${esc(s.deskripsi())} (kg CO₂/kWh)<input type="number" id="fe-${i}" value="${s.getFaktorEmisi()}" min="0" step="0.001"></label>`).join('')}
+        <div><button class="btn" type="submit">Terapkan FE</button></div></form>
+      <p class="src-note" style="margin-top:10px">${esc(KalkulatorEmisi.LABEL)} Nilai awal: jaringan Jawa-Madura-Bali 0,87 tCO₂/MWh (tabel faktor emisi JCM yang mengutip dokumen Indonesia 2019) [a]; panel surya atap 41 gCO₂e/kWh, median siklus hidup IPCC AR5 [b]. Ganti dengan nilai resmi ESDM atau PLN pada laporan akhir.</p></section></div>
+  <section class="panel"><h3>Emisi dari sesi yang sudah berjalan</h3>
+    ${Object.keys(agg).length ? `<div class="tbl-wrap"><table><thead><tr><th>Sumber listrik</th><th class="r">Sesi</th><th class="r">Energi</th><th class="r">Emisi</th></tr></thead><tbody>${Object.entries(agg).map(([n, a]) => `<tr><td><b>${esc(n)}</b></td><td class="r">${a.n}</td><td class="r">${fmt.n(a.e, 2)} kWh</td><td class="r"><b>${fmt.n(a.kg, 2)} kg CO₂</b></td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="kosong">Belum ada energi tersalur. Jalankan sebuah sesi pengisian di tab Simulator, lalu kembali ke sini. Ganti sumber listrik stasiun untuk melihat selisihnya.</div>'}
+  </section>
+  <ol class="refs" style="list-style:none;padding:0"><li>[a] <a href="https://gec.jp/innovation/R4/T.CO2EmissionFactor_20220406.pdf" target="_blank" rel="noopener">GEC Jepang, tabel faktor emisi JCM TA 2022 (Jamali 0,87 tCO₂/MWh)</a></li>
+  <li>[b] <a href="https://en.wikipedia.org/wiki/Life-cycle_greenhouse_gas_emissions_of_energy_sources" target="_blank" rel="noopener">Ringkasan IPCC AR5 (2014): PV atap 41, PV skala utilitas 48 gCO₂e/kWh</a></li>
+  <li>[6] Katadata (2026), sebagaimana dikutip pada proposal.</li></ol></div>`;
+  hitungEmisiUI();
+}
+function hitungEmisiUI() {
+  const e = Math.max(0, Number($('#em-e')?.value) || 0); UI.emisiE = e;
+  const [pln, pv] = Dunia.sumber, kal = Dunia.kalkulator;
+  const a = kal.hitung(e, pln), b = kal.hitung(e, pv), mx = Math.max(a, b, 1e-9);
+  const bar = (s, v, k) => `<div class="hbar"><div class="small" style="font-weight:600">${esc(s.getNama())} <span class="muted">· FE ${s.getFaktorEmisi()}</span></div><div class="tr"><div class="fl ${k}" style="width:${Math.max(1, v / mx * 100)}%"></div><span class="vl ${v / mx < 0.35 ? 'out' : ''}" style="${v / mx < 0.35 ? `left:calc(${Math.max(1, v / mx * 100)}% + 8px)` : ''}">${fmt.n(v, 2)} kg CO₂</span></div></div>`;
+  $('#em-bars').innerHTML = bar(pln, a, 'pln') + bar(pv, b, 'pv');
+  $('#em-sel').textContent = a > b ? `Listrik surya menghasilkan ${fmt.n(b / a * 100, 1)}% emisi jaringan untuk ${fmt.n(e, 1)} kWh yang sama, selisih ${fmt.n(a - b, 2)} kg CO₂. Ini perbandingan segmen pengisian saja.` : 'Atur FE agar kedua sumber berbeda.';
+}
+
+function renderUji() {
+  const h = UI.ujiHasil, ok = h ? h.filter(x => x.lulus).length : 0;
+  $('#v-uji').innerHTML = `<div class="sec-title"><div><h2>Uji skenario U1–U11</h2><p>Tabel 8 proposal dijalankan terhadap kelas yang sama dengan simulator. Setiap uji membuat objeknya sendiri sehingga tidak mengubah keadaan simulasi.</p></div></div>
+  <section class="panel"><div class="summary-big"><div class="bigval">${h ? ok : '–'}<small> / ${Uji.daftar.length} lulus</small></div>
+    <div style="flex:1 1 220px"><div class="strip">${Uji.daftar.map((u, i) => `<i class="${h ? (h[i].lulus ? 'ok' : 'no') : ''}" title="${u.id}"></i>`).join('')}</div>
+    <p class="small muted">${h ? 'Setiap baris bukti adalah pemeriksaan nyata atas objek, bukan teks tetap.' : 'Belum dijalankan.'}</p></div>
+    <button class="btn primary" data-act="uji-semua">${h ? 'Jalankan ulang semua' : 'Jalankan semua uji'}</button></div></section>
+  <div class="uji-list" style="margin-top:14px">${Uji.daftar.map((u, i) => { const r = h?.[i]; return `<details class="uji" ${r && !r.lulus ? 'open' : ''}><summary><span class="id">${u.id}</span><span class="jd">${esc(u.judul)}</span><span class="tag cpmk">CPMK-${u.cpmk}</span>${r ? `<span class="pill ${r.lulus ? 'ok' : 'crit'}">${r.lulus ? 'Lulus' : 'Gagal'}</span>` : '<span class="pill idle">Belum</span>'}<button class="btn sm" data-act="uji-satu" data-i="${i}">Jalankan</button></summary>
+    <div class="body"><p class="exp"><b>Skenario:</b> ${esc(u.skenario)}</p><p class="exp"><b>Diharapkan:</b> ${esc(u.harapan)}</p>
+    ${r ? `<div class="res">${r.cek.map(c => `<div class="row"><span class="${c.lulus ? 'ok-i' : 'no-i'}">${c.lulus ? '✓' : '✗'}</span><span>${esc(c.ket)}</span></div>`).join('')}</div>${r.log.length ? `<div class="code">${r.log.map(esc).join('\n')}</div>` : ''}` : '<p class="small muted">Tekan Jalankan untuk melihat bukti.</p>'}</div></details>`; }).join('')}</div>`;
+}
+function jalankanUji(satu) {
+  if (satu == null) UI.ujiHasil = Uji.semua();
+  else { UI.ujiHasil = UI.ujiHasil || Uji.daftar.map(() => null); UI.ujiHasil[satu] = Uji.jalankan(Uji.daftar[satu]); if (UI.ujiHasil.some(x => !x)) UI.ujiHasil = UI.ujiHasil.map((x, i) => x || { id: Uji.daftar[i].id, lulus: false, cek: [{ ket: 'Belum dijalankan', lulus: false }], log: [] }); }
+}
+
+/* ---------- Model & konteks ---------- */
+function renderModel() {
+  const th = [[70, 'Bus (θ 70%)', 'var(--volt)'], [80, 'Mobil (θ 80%)', 'var(--brand-2)'], [90, 'Motor (θ 90%)', 'var(--sun)']];
+  const W = 560, H = 250, L = 42, R = 14, T = 14, B = 32, w = W - L - R, h = H - T - B, X = s => L + s / 100 * w, Y = f => T + h - f * h;
+  const kurva = th.map(([t, n, c]) => `<polyline fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" points="${X(0)},${Y(1)} ${X(t)},${Y(1)} ${X(100)},${Y(0)}"/>`).join('');
+  const titik = Dunia.kendaraan.filter(k => k.hidup).map((k, i) => { const s = k.getSOC(), t = k.ambangSoc, f = s <= t ? 1 : (100 - s) / (100 - t); const c = { 70: 'var(--volt)', 80: 'var(--brand-2)', 90: 'var(--sun)' }[t]; const kiri = s > 80; return `<circle cx="${X(s)}" cy="${Y(f)}" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/><text x="${X(s) + (kiri ? -9 : 0)}" y="${Y(f) - 9 - (kiri ? i * 12 : 0)}" text-anchor="${kiri ? 'end' : 'middle'}" style="fill:var(--ink);font-weight:700">${esc(k.getId())}</text>`; }).join('');
+  const grid = [0, .25, .5, .75, 1].map(f => `<line class="gr" x1="${L}" x2="${W - R}" y1="${Y(f)}" y2="${Y(f)}"/><text x="${L - 6}" y="${Y(f) + 4}" text-anchor="end">${f * 100}%</text>`).join('') + [0, 20, 40, 60, 80, 100].map(s => `<text x="${X(s)}" y="${H - 14}" text-anchor="middle">${s}</text>`).join('');
+  $('#v-model').innerHTML = `<div class="sec-title"><div><h2>Model &amp; konteks</h2><p>Persamaan pada Bab III-B.3 proposal, diperagakan dengan parameter Tabel 14. Kendaraan yang ada di simulator ditandai pada kurvanya.</p></div></div>
+  <div class="stack"><div class="grid2">
+  <section class="panel"><h3>Persamaan model</h3><div class="eq">
+    <div class="eq-i"><div class="f">SOC = (E_tersimpan / E_kapasitas) × 100%</div><div class="d">Muatan baterai dari energi tersimpan dan kapasitas.</div></div>
+    <div class="eq-i"><div class="f">ΔE = P_efektif × (Δt / 60)</div><div class="d">Energi (kWh) yang disalurkan pada satu langkah Δt menit. Simulator memakai Δt = 1 menit.</div></div>
+    <div class="eq-i"><div class="f">P_terima = P_maks × (100 − SOC) / (100 − θ),  untuk SOC &gt; θ</div><div class="d">Daya konstan sampai ambang θ, lalu turun linear sampai penuh.</div></div>
+    <div class="eq-i"><div class="f">P′ᵢ = Pᵢ × (P_trafo / ΣPⱼ)</div><div class="d">Pembagian daya proporsional bila total permintaan melebihi kapasitas transformator.</div></div>
+    <div class="eq-i"><div class="f">Biaya = E × tarif      Emisi = E × FE</div><div class="d">Tarif (Rp/kWh) dan FE (kg CO₂/kWh) adalah parameter contoh, bukan nilai resmi.</div></div></div></section>
+  <section class="panel"><h3>Kurva penerimaan daya</h3><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kurva daya yang diterima terhadap SOC untuk tiga tipe kendaraan">${grid}<line class="ax" x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}"/>${kurva}${titik}<text x="${L + w / 2}" y="${H - 1}" text-anchor="middle">SOC (%)</text></svg>
+    <div class="legend" style="margin:6px 0 0">${th.map(([, n, c]) => `<span><i style="width:14px;height:4px;border-radius:2px;background:${c};display:inline-block"></i>${n}</span>`).join('')}</div>
+    <p class="small muted" style="margin-top:8px">Sumbu tegak: P_terima / P_maks. Karena daya mendekati 0 kW di dekat 100%, SOC mendekati penuh secara asimtotik. Simulator menutup sesi saat SOC ≥ <b>${Konfigurasi.socPenuh}%</b> (ambang berhenti otomatis).</p></section></div>
+  <div class="grid2"><section class="panel"><h3>Kalkulator ΔE</h3><div class="form-row">
+    <label class="f">Tipe<select id="k-t"><option value="80|40">Mobil</option><option value="90|5">Motor</option><option value="70|300">Bus</option></select></label>
+    <label class="f">SOC (%)<input type="number" id="k-s" value="85" min="0" max="100" step="any"></label>
+    <label class="f">P_maks (kW)<input type="number" id="k-p" value="60" min="0" step="any"></label>
+    <label class="f">Δt (menit)<input type="number" id="k-d" value="1" min="0" step="any"></label></div>
+    <div class="msg" id="k-out"></div></section>
+  <section class="panel"><h3>Parameter contoh <span class="tag">Tabel 14</span></h3><div class="tbl-wrap"><table><thead><tr><th>Komponen</th><th>Nilai</th></tr></thead><tbody>
+    <tr><td>FastChargingDC</td><td>60 kW · Rp3.000/kWh</td></tr><tr><td>StandardChargingAC</td><td>7,4 kW · Rp2.500/kWh</td></tr><tr><td>MobilListrik</td><td>40 kWh · θ = 80%</td></tr><tr><td>MotorListrik</td><td>5 kWh · θ = 90%</td></tr><tr><td>BusListrik</td><td>300 kWh · θ = 70%</td></tr><tr><td>StasiunSPKLU</td><td>200 kW dan 50 kW (uji proteksi)</td></tr></tbody></table></div></section></div>
+  <section class="panel"><h3>Mengapa SPKLU <span class="tag">angka dari proposal</span></h3>
+    <div class="stats"><div class="stat"><div class="v">4.769</div><div class="l">unit SPKLU di 3.097 lokasi per Maret 2026</div><div class="r">Metro TV News (2026) [2]</div></div>
+    <div class="stat"><div class="v">192.251</div><div class="l">target SPKLU nasional 2034 (9.633 pada 2026; 62.918 pada 2030)</div><div class="r">detikOto (2026), mengutip ESDM [4]</div></div>
+    <div class="stat"><div class="v">7,16 juta kWh</div><div class="l">pemakaian SPKLU Lebaran 2026, 303.234 transaksi, naik sekitar 4 kali</div><div class="r">Otodriver (2026) [3]</div></div>
+    <div class="stat"><div class="v">15,75%</div><div class="l">bauran EBT nasional akhir 2025 (sumber lain: 16,32%)</div><div class="r">Katadata (2026) [6]; Warta Ekonomi [7]</div></div></div>
+    <p class="small muted" style="margin-top:10px">Angka dikutip apa adanya dari Bab I proposal. Lampiran D proposal meminta verifikasi ke sumber resmi (ESDM, PLN) sebelum laporan akhir, jadi gunakan sebagai konteks presentasi, bukan data final.</p></section>
+  <section class="panel"><h3>Batas model</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px">
+    <li>Berupa simulasi: tanpa protokol OCPP, perangkat keras, atau pembayaran sungguhan.</li><li>Kurva penerimaan daya disederhanakan; tidak memodelkan kimia atau suhu baterai.</li>
+    <li>Emisi hanya menghitung segmen pengisian; dampak hulu (nikel) dan hilir (daur ulang baterai) di luar cakupan.</li><li>Tarif dan faktor emisi adalah parameter contoh yang dapat diubah.</li></ul></section></div>`;
+  hitungKalk();
+}
+function hitungKalk() {
+  const [t, kap] = ($('#k-t')?.value || '80|40').split('|').map(Number), s = Number($('#k-s').value), p = Number($('#k-p').value), d = Number($('#k-d').value);
+  const f = s <= t ? 1 : (100 - s) / (100 - t), pt = p * f, de = pt * d / 60;
+  $('#k-out').innerHTML = `P_terima = <b>${fmt.n(pt, 2)} kW</b> (${fmt.n(f * 100, 1)}% dari P_maks)<br>ΔE = <b>${fmt.n(de, 4)} kWh</b> → SOC naik <b>${fmt.n(de / kap * 100, 3)}</b> poin`;
+}
+
+/* =====================================================================
+   DEMO TERPANDU
+   ===================================================================== */
+const KJ = id => Dunia.kendaraan.find(k => k.getId() === id), DJ = id => Dunia.dispenser.find(d => d.getId() === id);
+const LANGKAH = [
+  { j: 'Proyek 5: simulator SPKLU berorientasi objek', tab: 'objek', n: 'Semua objek ini dibuat di main(): dua dispenser, tiga kendaraan (mobil, motor, bus), dua sumber listrik, kalkulator emisi, dan gerbang pembayaran. Log konstruktor muncul di konsol dan jumlah instans tampil di diagram kelas. Stasiun belum ada.', aksi() { Dunia.reset(); } },
+  { j: 'U1 · Rakit stasiun (komposisi)', tab: 'simulator', n: 'Membuat SPKLU-UNSOED 200 kW. Konstruktor stasiun membuat TransformatorDaya dan ProteksiArusLebih lebih dulu, baru dirinya sendiri. Ini komposisi: bagian dibuat bersama wadahnya. Urutan log ada di panel Peristiwa.', aksi() { Dunia.buatStasiun('SPKLU-UNSOED', 200); } },
+  { j: 'U2 · Pasang dispenser dan kendaraan (agregasi)', tab: 'simulator', n: 'DC-01 dan AC-01 dipasang ke stasiun, lalu mobil dan bus ke DC-01, motor ke AC-01. Semuanya dibuat di luar stasiun; stasiun hanya menyimpan referensi. Itu sebabnya objek-objek ini tetap hidup bila stasiun hancur.', aksi() { const st = Dunia.stasiunAktif(); Dunia.pasangDispenser(DJ('DC-01'), st); Dunia.pasangDispenser(DJ('AC-01'), st); Dunia.pasangKendaraan(KJ('MOBIL-1'), DJ('DC-01')); Dunia.pasangKendaraan(KJ('BUS-1'), DJ('DC-01')); Dunia.pasangKendaraan(KJ('MOTOR-1'), DJ('AC-01')); } },
+  { j: 'U3 · Polimorfisme dinamis', tab: 'objek', n: 'Satu loop memanggil terimaArus(1.0) pada mobil, motor, dan bus lewat pointer kelas induk. Hasilnya 0,75; 1,00; dan 0,50 kWh karena tiap tipe punya ambang taper berbeda. Itu dynamic binding, sama dengan hasil di Lampiran B.', aksi() { jalankanPoli(); } },
+  { j: 'Mulai sesi dan jalankan satu menit', tab: 'simulator', n: 'GerbangPembayaran memeriksa saldo ketiga pengguna, lalu sesi dimulai. Setelah satu menit, DC-01 menyalurkan 1,15069 kWh dan AC-01 0,12333 kWh di panel Peristiwa. Angka ini sama dengan output program C++ pada proposal.', aksi() { Dunia.mulaiSesi(KJ('MOBIL-1')); Dunia.mulaiSesi(KJ('BUS-1')); Dunia.mulaiSesi(KJ('MOTOR-1')); Dunia.langkah(1, true); } },
+  { j: 'U4 · Pengisian simultan DC dan AC', tab: 'simulator', jalan: { menit: 60, kec: 20 }, n: 'Waktu berjalan 20 menit simulasi per detik. Perhatikan SOC naik cepat sampai ambang θ, lalu melambat (taper). Mobil dan motor berhenti sendiri saat penuh; bus yang 300 kWh masih mengisi. Grafik hijau adalah daya aktual, garis biru beban nominal.' },
+  { j: 'U6 dan U10 · Berhenti otomatis, struk, saldo kurang', tab: 'simulator', n: 'Motor selesai otomatis dan struknya dicetak: energi, tarif, total, dan saldo sesudah. Lalu MOBIL-2 milik pengguna “Tamu” (saldo Rp5.000) mencoba mengisi dan ditolak karena estimasi biayanya jauh lebih besar dari saldo.', aksi(instan) {
+    const s = Dunia.riwayat.find(x => x.kendaraan.getId() === 'MOTOR-1');
+    const k2 = Dunia.buatKendaraan('Mobil', 'MOBIL-2', 40, 20, 'Tamu'); if (k2) { Dunia.pasangKendaraan(k2, DJ('AC-01')); Dunia.mulaiSesi(k2); Dunia.lepasKendaraan(k2); }
+    if (s && !instan) bukaStruk(s);
+  } },
+  { j: 'U7 · Proteksi arus lebih (trip)', tab: 'simulator', n: 'Stasiun kecil 50 kW dibuat dan DC-01 dipindahkan ke sana (agregasi: dispenser dilepas dari satu stasiun dan dipasang ke stasiun lain). Dua kendaraan mengisi: 2 × 60 = 120 kW melebihi 50 kW, jadi proteksi trip dan pengisian berhenti. Angkanya sama dengan Lampiran B.', aksi() {
+    tutupModal(); Dunia.lepasDispenser(DJ('DC-01'));
+    const kecil = Dunia.buatStasiun('SPKLU-KECIL', 50); Dunia.pasangDispenser(DJ('DC-01'), kecil);
+    const k3 = Dunia.buatKendaraan('Mobil', 'MOBIL-3', 40, 30, 'Dewi'); Dunia.pasangKendaraan(k3, DJ('DC-01'));
+    Dunia.mulaiSesi(KJ('BUS-1')); Dunia.mulaiSesi(k3); Dunia.langkah(1, true);
+  } },
+  { j: 'Respons alternatif: pembatasan daya proporsional', tab: 'simulator', jalan: { menit: 20, kec: 5 }, n: 'Mode diganti ke Proporsional. Faktor P′ = P × 50/120 = 0,4167, sehingga tiap konektor dibatasi menjadi 25 kW dan total tepat di batas transformator. Pengisian lanjut dengan lebih lambat, bukan berhenti.', aksi() { const st = Dunia.stasiunAktif(); st.aturMode('proporsional'); Log.tulis('Mode proteksi: proporsional', 'info'); Dunia.emit('struktur'); } },
+  { j: 'U8 · Bukti komposisi', tab: 'objek', n: 'SPKLU-KECIL dihancurkan. Sesi yang masih aktif ditutup dan ditagih lebih dulu, lalu destruktor stasiun jalan, disusul proteksi dan transformator. Urutan ini ada di konsol dan kotak bukti.', aksi() { const st = Dunia.stasiun.find(s => s.getNama() === 'SPKLU-KECIL'); if (st) Dunia.hancurkanStasiun(st); } },
+  { j: 'U9 · Bukti agregasi', tab: 'objek', n: 'Setelah stasiun hancur, DC-01 dan kendaraan di dalamnya masih hidup dan dapat diakses; tidak ada destruktor mereka di log. Mereka dimiliki main(), bukan stasiun, jadi bebas dipasang ke stasiun lain.', aksi() { periksaAgregasi(); } },
+  { j: 'U11 · Estimasi emisi', tab: 'emisi', n: 'Emisi tiap sesi dihitung dari energi dikali faktor emisi sumber listrik. Dengan jaringan PLN yang dominan batu bara, energi yang sama menghasilkan emisi puluhan kali lebih besar daripada panel surya. Bagian hulu (nikel) dan hilir (daur ulang) sengaja tidak dimodelkan.', aksi() { UI.emisiE = null; } },
+  { j: 'Uji otomatis U1–U11', tab: 'uji', n: 'Seluruh skenario Tabel 8 dijalankan terhadap kelas yang sama. Setiap baris bukti adalah pemeriksaan nyata atas objek, termasuk kecocokan dengan angka Lampiran B.', aksi() { jalankanUji(); } },
+  { j: 'Akhir main(): destruktor dalam urutan terbalik', tab: 'objek', n: 'Saat main() selesai, objek dihancurkan dalam urutan terbalik dari pembuatannya: bus, motor, mobil, lalu dispenser. Tidak ada objek tersisa dan tidak ada kebocoran, setara dengan pemeriksaan AddressSanitizer.', aksi() { Dunia.akhiriMain(); } },
+  { j: 'Ringkasan', tab: 'emisi', n: 'Simulator ini membuktikan komposisi, agregasi, asosiasi, enkapsulasi, pewarisan, abstraksi, dan polimorfisme pada kasus SPKLU, dan menghitung energi, tagihan, serta emisi per sesi. Ia hanya memodelkan segmen pengisian; dampak hulu dan hilir rantai baterai tetap menjadi catatan kritis pada laporan.' }
+];
+const Demo = {
+  aktif: false, i: -1, auto: false, timer: null,
+  mulai() { Demo.aktif = true; document.body.classList.add('demo-on'); $('#dock').hidden = false; Demo.keLangkah(0); },
+  keluar() { Demo.aktif = false; Demo.auto = false; clearTimeout(Demo.timer); document.body.classList.remove('demo-on'); $('#dock').hidden = true; Dunia.berjalan = false; Dunia.targetMenit = null; tutupModal(); updateLive(); },
+  tuntaskan() { if (Dunia.targetMenit != null) { const sisa = Math.max(0, Dunia.targetMenit - Dunia.menit); Dunia.targetMenit = null; Dunia.berjalan = false; Dunia.cepat(sisa); } },
+  jalankan(k, instan) {
+    const s = LANGKAH[k]; Dunia.berjalan = false; Dunia.targetMenit = null;
+    s.aksi?.(instan);
+    if (s.jalan) { if (instan) Dunia.cepat(s.jalan.menit); else { Dunia.kecepatan = s.jalan.kec; Dunia.targetMenit = Dunia.menit + s.jalan.menit; Dunia.berjalan = true; } }
+  },
+  keLangkah(n) {
+    n = Math.max(0, Math.min(LANGKAH.length - 1, n)); clearTimeout(Demo.timer); tutupModal();
+    if (n === Demo.i + 1 || (n === 0 && Demo.i === -1)) { Demo.tuntaskan(); Demo.jalankan(n, false); }
+    else { Demo.tuntaskan(); Dunia.reset(); UI.poli = UI.agregasi = UI.ujiHasil = null; UI.emisiE = null; for (let k = 0; k <= n; k++) Demo.jalankan(k, k < n); }
+    Demo.i = n;
+    if (n === 0) { UI.poli = UI.agregasi = UI.ujiHasil = null; UI.emisiE = null; }
+    tampilkan(LANGKAH[n].tab); Demo.renderDock(); Demo.sorot();
+    if (Demo.auto && n < LANGKAH.length - 1) { const s = LANGKAH[n]; Demo.timer = setTimeout(() => Demo.keLangkah(n + 1), (s.jalan ? s.jalan.menit / s.jalan.kec * 1000 : 0) + 7500); }
+  },
+  sorot() { if (UI.tab === 'simulator') { const el = $('.stage'); if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 138), behavior: 'auto' }); } },
+  next() { Demo.keLangkah(Demo.i + 1); }, prev() { Demo.keLangkah(Demo.i - 1); },
+  renderDock() {
+    const s = LANGKAH[Demo.i], N = LANGKAH.length;
+    $('#dock').innerHTML = `<div class="meta"><span class="n">LANGKAH ${Demo.i + 1} / ${N}</span><div class="prog">${LANGKAH.map((_, k) => `<i class="${k <= Demo.i ? 'on' : ''}"></i>`).join('')}</div></div>
+      <h3>${esc(s.j)}</h3><p class="narasi">${esc(s.n)}</p>
+      <div class="ctl"><button class="btn" data-act="demo-prev" ${Demo.i === 0 ? 'disabled' : ''}>← Sebelumnya</button><button class="btn primary" data-act="demo-next" ${Demo.i === N - 1 ? 'disabled' : ''}>Lanjut →</button>
+      <button class="btn" data-act="demo-auto" aria-pressed="${Demo.auto}">${Demo.auto ? 'Auto: nyala' : 'Auto-putar'}</button>
+      <span class="small muted">Keyboard: ← →</span><div class="sp"><button class="btn" data-act="demo-ulang">Ulangi dari awal</button><button class="btn danger" data-act="demo-keluar">Tutup demo</button></div></div>`;
+  }
+};
+
+/* =====================================================================
+   EVENT, LOOP, BOOT
+   ===================================================================== */
+const nilai = id => $('#' + id)?.value;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) { if (e.target.id === 'modal') tutupModal(); return; }
+  const a = b.dataset.act, st = Dunia.stasiunAktif();
+  const tindakan = {
+    tab: () => tampilkan(b.dataset.t), 'toggle-jalan': () => { Dunia.berjalan = !Dunia.berjalan; Dunia.targetMenit = null; updateLive(); },
+    langkah: () => { Dunia.langkah(1, true); }, kec: () => { Dunia.kecepatan = Number(b.dataset.v); renderSim(); },
+    'reset-dunia': () => { Demo.aktif && Demo.keluar(); Dunia.reset(); UI.poli = UI.agregasi = UI.ujiHasil = null; UI.emisiE = null; },
+    'form-stasiun': () => { UI.formStasiun = !UI.formStasiun; renderSim(); }, preset: () => { Dunia.buatStasiun(b.dataset.n, b.dataset.kw); UI.formStasiun = false; renderSim(); },
+    'pilih-stasiun': () => { Dunia.aktif = Number(b.dataset.i); renderSim(); },
+    mode: () => { st.aturMode(b.dataset.m); Log.tulis(`Mode proteksi ${st.getNama()}: ${b.dataset.m}`, 'info'); renderSim(); },
+    'reset-proteksi': () => { st.resetProteksi(); renderSim(); },
+    'hancurkan-stasiun': () => { if (st) { Dunia.hancurkanStasiun(st); } },
+    'pasang-d': () => st ? Dunia.pasangDispenser(DJ(b.dataset.d), st) : Dunia.pesan('Buat stasiun lebih dulu.', 'err'),
+    'lepas-d': () => Dunia.lepasDispenser(DJ(b.dataset.d)),
+    'pasang-k': () => { const v = nilai('pk-' + b.dataset.d); if (v) Dunia.pasangKendaraan(KJ(v), DJ(b.dataset.d)); },
+    'lepas-k': () => Dunia.lepasKendaraan(KJ(b.dataset.k)), mulai: () => Dunia.mulaiSesi(KJ(b.dataset.k)), berhenti: () => Dunia.hentikanSesi(KJ(b.dataset.k)),
+    buang: () => { const o = [...Dunia.kendaraan, ...Dunia.dispenser].find(x => x.getId() === b.dataset.o); if (o) Dunia.buang(o); },
+    topup: () => { Dunia.gerbang.isiSaldo(b.dataset.n, Number(b.dataset.j)); Dunia.pesan(`Saldo ${b.dataset.n} +${fmt.rp(Number(b.dataset.j))}`, 'ok'); renderAktif(); },
+    struk: () => { const s = Dunia.riwayat.find(x => x.getId() === b.dataset.sesi); if (s) bukaStruk(s); }, 'tutup-modal': tutupModal,
+    fokus: () => { UI.fokus = b.dataset.k === 'null' ? null : b.dataset.k; renderObjek(); },
+    poli: jalankanPoli, agregasi: periksaAgregasi, 'akhiri-main': () => Dunia.akhiriMain(),
+    'uji-semua': () => { jalankanUji(); renderUji(); }, 'uji-satu': () => { e.preventDefault(); jalankanUji(Number(b.dataset.i)); renderUji(); },
+    tema: () => { const r = document.documentElement, d = r.dataset.theme === 'dark' || (!r.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches); r.dataset.theme = d ? 'light' : 'dark'; updateLive(); },
+    'demo-mulai': () => Demo.mulai(), 'demo-next': () => Demo.next(), 'demo-prev': () => Demo.prev(), 'demo-keluar': () => Demo.keluar(),
+    'demo-ulang': () => { Demo.i = -1; Demo.keLangkah(0); }, 'demo-auto': () => { Demo.auto = !Demo.auto; clearTimeout(Demo.timer); Demo.renderDock(); if (Demo.auto) Demo.keLangkah(Demo.i + 1 > LANGKAH.length - 1 ? Demo.i : Demo.i + 1); }
+  };
+  if (tindakan[a]) { if (a === 'uji-satu') e.stopPropagation(); tindakan[a](); }
+});
+document.addEventListener('submit', e => {
+  const f = e.target.dataset.form; if (!f) return; e.preventDefault();
+  if (f === 'stasiun') { Dunia.buatStasiun(nilai('fs-nama'), nilai('fs-kw')); UI.formStasiun = false; renderSim(); }
+  if (f === 'kendaraan') { const k = Dunia.buatKendaraan(nilai('nk-jenis'), nilai('nk-id'), nilai('nk-kap'), nilai('nk-soc'), nilai('nk-pem')); if (k) Dunia.pesan(`${k.getId()} dibuat di main()`, 'ok'); }
+  if (f === 'dispenser') { const d = Dunia.buatDispenser(nilai('nd-jenis'), nilai('nd-id'), nilai('nd-daya')); if (d) Dunia.pesan(`${d.getId()} dibuat di main()`, 'ok'); }
+  if (f === 'tarif') { try { for (const d of Dunia.dispenser) d.aturTarif(Number(nilai(d.jenis === 'DC' ? 't-dc' : 't-ac'))); Dunia.pesan('Tarif diperbarui untuk sesi berikutnya', 'ok'); } catch (x) { Dunia.pesan(x.message, 'err'); } renderTransaksi(); }
+  if (f === 'fe') { try { Dunia.sumber.forEach((s, i) => s.aturFaktorEmisi(Number(nilai('fe-' + i)))); Dunia.pesan('Faktor emisi diperbarui', 'ok'); } catch (x) { Dunia.pesan(x.message, 'err'); } renderEmisi(); }
+  if (f === 'validasi') {
+    const K = { Mobil: MobilListrik, Motor: MotorListrik, Bus: BusListrik }[nilai('v-jenis')];
+    try { const k = Log.tangkap(() => { new K('UJI', Number(nilai('v-kap')), Number(nilai('v-soc'))); }); UI.validasi = { ok: true, teks: 'Objek valid dibuat (dan langsung dibuang). Coba kapasitas 0 atau SOC 120.' }; }
+    catch (x) { UI.validasi = { ok: false, teks: `Ditolak: ${x.message}. Tidak ada objek yang terbentuk, jadi keadaan tidak rusak.` }; Log.tulis(`Validasi: ${x.message}`, 'warn'); }
+    renderObjek();
+  }
+  if (f === 'energi') {
+    const k = KJ(nilai('e-k')), v = Number(nilai('e-v')), s0 = k.getEnergiKwh(); k.terimaArus(v); const d = k.getEnergiKwh() - s0;
+    UI.validasi = { ok: v > 0, teks: v > 0 ? `terimaArus(${v}) → menerima ${fmt.n(d, 4)} kWh (SOC ${fmt.n(k.getSOC(), 2)}%).` : `terimaArus(${v}) ditolak: energi tetap ${fmt.n(s0, 2)} kWh karena nilai ≤ 0.` };
+    Log.tulis(`terimaArus(${v}) pada ${k.getId()} → ${+d.toFixed(5)} kWh`, v > 0 ? 'info' : 'warn'); renderObjek();
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'sel-sumber') { const st = Dunia.stasiunAktif(), s = Dunia.sumber.find(x => x.getNama() === e.target.value); if (st && s) { st.pasangSumber(s); Log.tulis(`${st.getNama()} memakai ${s.getNama()}`, 'info'); renderSim(); } }
+  if (e.target.matches('#k-t')) hitungKalk();
+});
+document.addEventListener('input', e => { if (e.target.id === 'em-e') hitungEmisiUI(); if (e.target.matches('#k-s,#k-p,#k-d')) hitungKalk(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden) return tutupModal();
+  if (!Demo.aktif || e.target.closest('input,select,textarea')) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); Demo.next(); } if (e.key === 'ArrowLeft') { e.preventDefault(); Demo.prev(); } if (e.key === 'Escape') Demo.keluar();
+});
+$$('.tab').forEach(t => t.addEventListener('click', () => tampilkan(t.dataset.tab)));
+
+Dunia.on('toast', toast);
+Dunia.on('struktur', () => { renderAktif(); updateLive(); });
+Dunia.on('tick', updateLive);
+Dunia.on('struk', s => bukaStruk(s));
+
+let tTerakhir = 0, sisa = 0;
+function loop(t) {
+  const dt = Math.min(0.25, (t - tTerakhir) / 1000 || 0); tTerakhir = t;
+  if (Dunia.berjalan && !Dunia.selesai) {
+    sisa += Dunia.kecepatan * dt;
+    let n = Math.min(Math.floor(sisa), 600); sisa -= Math.floor(sisa);
+    if (Dunia.targetMenit != null) n = Math.min(n, Math.max(0, Math.ceil(Dunia.targetMenit - Dunia.menit)));
+    for (let i = 0; i < n; i++) Dunia.langkah(1, Dunia.kecepatan <= 1);
+    if (Dunia.targetMenit != null && Dunia.menit >= Dunia.targetMenit - EPS) { Dunia.targetMenit = null; Dunia.berjalan = false; updateLive(); }
+  }
+  requestAnimationFrame(loop);
+}
+Dunia.reset();
+tampilkan((location.hash || '').slice(1) || 'simulator');
+requestAnimationFrame(loop);
+
+</script>
+
+</body></html>
